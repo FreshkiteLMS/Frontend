@@ -15,7 +15,7 @@ vi.mock('react-hot-toast', () => ({ default: Object.assign(vi.fn(), { success: v
 vi.mock('@/services/api/course.api', () => ({ courseService: svc }));
 
 import { CourseProcessingPanel } from '../CourseProcessingPanel';
-import { validateOptions } from '../CustomizeCurriculumForm';
+import { moduleCountInInstructions, validateOptions } from '../CustomizeCurriculumForm';
 
 const state = (over: Partial<ProcessingState> = {}): ProcessingState => ({
     status: 'completed', active: false, document_url: 'https://docs.google.com/document/d/x', error: null, warnings: [],
@@ -95,7 +95,7 @@ describe('Customize Curriculum Structure', () => {
         expect(ensureCourseSaved).toHaveBeenCalled();
         expect(svc.processDocument).toHaveBeenCalledWith('new-course', 'https://docs.google.com/document/d/abc/edit', {
             review: true,
-            structureOptions: { targetModules: 4, targetLessons: 12, density: 'balanced', strategy: 'concept', instructions: '' },
+            structureOptions: { targetModules: 4, targetLessons: 12, density: 'balanced', strategy: 'concept', instructions: '', countMode: 'exact' },
         });
     });
 
@@ -110,7 +110,7 @@ describe('Customize Curriculum Structure', () => {
         submit();
 
         await waitFor(() => expect(svc.reprocessDocument).toHaveBeenCalledTimes(1));
-        expect(svc.reprocessDocument).toHaveBeenCalledWith('c1', { targetModules: 5, targetLessons: 20, density: 'detailed', strategy: 'learning_path', instructions: 'Keep advanced topics in separate modules.' });
+        expect(svc.reprocessDocument).toHaveBeenCalledWith('c1', { targetModules: 5, targetLessons: 20, density: 'detailed', strategy: 'learning_path', instructions: 'Keep advanced topics in separate modules.', countMode: 'exact' });
     });
 
     test.each([
@@ -172,9 +172,9 @@ describe('Customize Curriculum Structure', () => {
 });
 
 describe('validateOptions', () => {
-    const f = (over: object = {}) => ({ modules: '', lessons: '', density: 'balanced' as const, strategy: 'headings' as const, instructions: '', ...over });
+    const f = (over: object = {}) => ({ modules: '', lessons: '', density: 'balanced' as const, strategy: 'headings' as const, instructions: '', countMode: 'exact' as const, ...over });
     test('blank targets mean "let the AI decide"', () => {
-        expect(validateOptions(f()).options).toEqual({ targetModules: null, targetLessons: null, density: 'balanced', strategy: 'headings', instructions: '' });
+        expect(validateOptions(f()).options).toEqual({ targetModules: null, targetLessons: null, density: 'balanced', strategy: 'headings', instructions: '', countMode: 'exact' });
     });
     test('boundaries', () => {
         expect(validateOptions(f({ modules: '50', lessons: '300' })).options).toMatchObject({ targetModules: 50, targetLessons: 300 });
@@ -246,7 +246,7 @@ describe('generated curriculum review', () => {
         expect((await screen.findByRole('alert')).textContent).toContain('code sample');
         const apply = screen.getByRole('button', { name: /Replace current curriculum/ }) as HTMLButtonElement;
         expect(apply.disabled).toBe(true);
-        fireEvent.click(screen.getByRole('checkbox'));
+        fireEvent.click(within(screen.getByRole('region', { name: /Generated curriculum/ })).getByRole('checkbox'));
         expect(apply.disabled).toBe(false);
         fireEvent.click(apply);
         await waitFor(() => expect(svc.approveCurriculumDraft).toHaveBeenCalledWith('c1', 11, true));
@@ -277,5 +277,123 @@ describe('generated curriculum review', () => {
         await mount({ s: state({ status: 'awaiting_review', mode: 'review', modules_detected: 5, lessons_detected: 19, modules_done: 5, lessons_done: 19 }), d: draft() });
         expect(screen.getByText('Curriculum ready for review')).toBeTruthy();
         expect(document.querySelector('.animate-spin')).toBeNull();
+    });
+});
+
+describe('the first processing request (new course)', () => {
+    const DOC = 'https://docs.google.com/document/d/abc/edit';
+    const INSTRUCTIONS = 'Generate 8 modules and organize the lessons according to the supplied content.';
+    const firstRun = (ensureCourseSaved = vi.fn().mockResolvedValue('new-course')) => {
+        svc.getProcessingStatus.mockResolvedValue(null);
+        svc.getCurriculumDraft.mockResolvedValue(null);
+        const utils = render(<CourseProcessingPanel courseId={null} docLink={DOC} onDocLinkChange={vi.fn()} ensureCourseSaved={ensureCourseSaved} structured={null} onProcessed={vi.fn()} />);
+        return { ...utils, ensureCourseSaved };
+    };
+    const processButton = () => screen.getByRole('button', { name: /^Process Document$/ });
+
+    test('Test 5: values typed and submitted immediately are all in the very first request', async () => {
+        svc.processDocument.mockResolvedValue(state({ status: 'uploaded', active: true, mode: 'review' }));
+        firstRun();
+        await screen.findByText('Processing Settings');
+        type(/Target number of modules/, '8');
+        type(/Additional instructions/, INSTRUCTIONS);
+        fireEvent.click(processButton());
+        await waitFor(() => expect(svc.processDocument).toHaveBeenCalledTimes(1));
+        expect(svc.processDocument).toHaveBeenCalledWith('new-course', DOC, {
+            review: true,
+            structureOptions: { targetModules: 8, targetLessons: null, density: 'balanced', strategy: 'headings', instructions: INSTRUCTIONS, countMode: 'exact' },
+        });
+    });
+
+    test('Test 5: the settings survive the course being created (the form remounts with what was typed)', async () => {
+        svc.processDocument.mockReturnValue(new Promise(() => {}));
+        let releaseStatus!: (v: null) => void;
+        const { rerender, ensureCourseSaved } = firstRun();
+        await screen.findByText('Processing Settings');
+        type(/Target number of modules/, '8');
+        type(/Additional instructions/, INSTRUCTIONS);
+        fireEvent.click(processButton());
+        await waitFor(() => expect(ensureCourseSaved).toHaveBeenCalled());
+
+        // The parent now has a course id; its processing status is still loading.
+        svc.getProcessingStatus.mockReturnValue(new Promise((r) => { releaseStatus = r; }));
+        rerender(<CourseProcessingPanel courseId="new-course" docLink={DOC} onDocLinkChange={vi.fn()} ensureCourseSaved={ensureCourseSaved} structured={null} onProcessed={vi.fn()} />);
+        releaseStatus(null);
+        await waitFor(() => expect((screen.getByLabelText(/Target number of modules/) as HTMLInputElement).value).toBe('8'));
+        expect((screen.getByLabelText(/Additional instructions/) as HTMLTextAreaElement).value).toBe(INSTRUCTIONS);
+    });
+
+    test('Test 8: a double click on the first Process creates one course and sends one request', async () => {
+        let resolveSave!: (id: string) => void;
+        const ensureCourseSaved = vi.fn().mockReturnValue(new Promise<string>((r) => { resolveSave = r; }));
+        svc.processDocument.mockResolvedValue(state({ status: 'uploaded', active: true, mode: 'review' }));
+        firstRun(ensureCourseSaved);
+        await screen.findByText('Processing Settings');
+        type(/Target number of modules/, '8');
+        const button = processButton();
+        const form = screen.getByRole('form', { name: /Processing Settings/ });
+        fireEvent.click(button);
+        fireEvent.click(button);
+        fireEvent.submit(form);
+        resolveSave('new-course');
+        await waitFor(() => expect(svc.processDocument).toHaveBeenCalledTimes(1));
+        expect(ensureCourseSaved).toHaveBeenCalledTimes(1);
+    });
+
+    test('Test 6: processing cannot start without a valid document link', async () => {
+        svc.getProcessingStatus.mockResolvedValue(null);
+        svc.getCurriculumDraft.mockResolvedValue(null);
+        render(<CourseProcessingPanel courseId={null} docLink="not a link" onDocLinkChange={vi.fn()} ensureCourseSaved={vi.fn()} structured={null} onProcessed={vi.fn()} />);
+        await screen.findByText('Processing Settings');
+        expect((processButton() as HTMLButtonElement).disabled).toBe(true);
+        fireEvent.submit(screen.getByRole('form', { name: /Processing Settings/ }));
+        expect(svc.processDocument).not.toHaveBeenCalled();
+    });
+
+    test('a module count written only in the instructions is offered as the enforced target', async () => {
+        svc.processDocument.mockResolvedValue(state({ status: 'uploaded', active: true, mode: 'review' }));
+        firstRun();
+        await screen.findByText('Processing Settings');
+        type(/Additional instructions/, INSTRUCTIONS);
+        fireEvent.click(screen.getByRole('button', { name: 'Set target modules to 8' }));
+        expect((screen.getByLabelText(/Target number of modules/) as HTMLInputElement).value).toBe('8');
+        expect(screen.queryByRole('button', { name: /Set target modules/ })).toBeNull();
+    });
+
+    test('approximate counts are sent only when the admin asks for them', async () => {
+        svc.processDocument.mockResolvedValue(state({ status: 'uploaded', active: true, mode: 'review' }));
+        firstRun();
+        await screen.findByText('Processing Settings');
+        type(/Target number of modules/, '8');
+        fireEvent.click(screen.getByLabelText(/Treat these numbers as approximate/));
+        fireEvent.click(processButton());
+        await waitFor(() => expect(svc.processDocument).toHaveBeenCalledTimes(1));
+        expect(svc.processDocument.mock.calls[0][2].structureOptions).toMatchObject({ targetModules: 8, countMode: 'approximate' });
+    });
+});
+
+describe('processing the document again', () => {
+    test('the Reprocess button beside the link keeps the settings behind the draft instead of resetting them', async () => {
+        svc.processDocument.mockResolvedValue(state({ status: 'uploaded', active: true, mode: 'review' }));
+        svc.getProcessingStatus.mockResolvedValue(state());
+        svc.getCurriculumDraft.mockResolvedValue(draft());
+        render(<CourseProcessingPanel courseId="c1" docLink="https://docs.google.com/document/d/x" onDocLinkChange={vi.fn()} ensureCourseSaved={vi.fn().mockResolvedValue('c1')}
+            structured={structured} onProcessed={vi.fn()} />);
+        await screen.findByRole('region', { name: /Generated curriculum/ });
+        fireEvent.click(screen.getByRole('button', { name: /^Reprocess Document$/ }));
+        await waitFor(() => expect(svc.processDocument).toHaveBeenCalledTimes(1));
+        expect(svc.processDocument.mock.calls[0][2]).toEqual({ review: true, structureOptions: draft().options });
+    });
+});
+
+describe('moduleCountInInstructions', () => {
+    test.each([
+        ['Generate 8 modules and organize the lessons.', '', 8],
+        ['Make it 1 module', '', 1],
+        ['Generate 8 modules', '8', null],
+        ['Keep advanced topics apart.', '', null],
+        ['Use 99 modules', '', null],
+    ])('%j with target %j', (instructions, modules, expected) => {
+        expect(moduleCountInInstructions({ instructions, modules })).toBe(expected);
     });
 });

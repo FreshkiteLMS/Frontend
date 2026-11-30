@@ -80,6 +80,12 @@ export function CourseProcessingPanel({
     const [draft, setDraft] = useState<CurriculumDraft | null>(null);
     const [applying, setApplying] = useState(false);
     const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    // Set synchronously, so a double click cannot start two requests (or create two courses)
+    // in the render before `starting` takes effect.
+    const inFlight = useRef(false);
+    // The settings the admin last submitted. The first-run form unmounts while a new course
+    // is saved and its status loads; this keeps what they typed instead of resetting it.
+    const [lastOptions, setLastOptions] = useState<StructureOptions | null>(null);
     const onProcessedRef = useRef(onProcessed);
     onProcessedRef.current = onProcessed;
 
@@ -139,37 +145,49 @@ export function CourseProcessingPanel({
     // First run: the admin chooses the structure settings before processing.
     const firstRun = !structured && !draft;
 
+    /** Settings behind what is on screen: the draft's, else the ones submitted in this session. */
+    const currentOptions = draft?.options ?? lastOptions ?? undefined;
+
     const handleProcess = async (structureOptions?: StructureOptions) => {
-        if (!docLink.trim() || docLinkInvalid) return;
-        if ((structured || draft) && !window.confirm('Process the document again? It is read afresh and a new curriculum is generated for you to review. The current curriculum stays unchanged until you apply the new one.')) {
+        if (inFlight.current || busy || !docLink.trim() || docLinkInvalid) return;
+        if ((structured || draft) && !window.confirm('Process the document again? It is read afresh and a new curriculum is generated for you to review, using your current structure settings. The current curriculum stays unchanged until you apply the new one.')) {
             return;
         }
+        inFlight.current = true;
+        // The payload is fixed here, from the values submitted — never from state set later.
+        const payload = { documentUrl: docLink.trim(), options: structureOptions ? { ...structureOptions } : undefined };
+        if (payload.options) setLastOptions(payload.options);
         setStarting(true);
         stopPolling();
         try {
             const id = await ensureCourseSaved();
             if (!id) throw new Error('Save the course details first.');
-            const initial = await courseService.processDocument(id, docLink.trim(), { review: true, structureOptions });
+            const initial = await courseService.processDocument(id, payload.documentUrl, { review: true, structureOptions: payload.options });
             setState(initial);
             pollTimer.current = setTimeout(() => poll(id), POLL_INTERVAL_MS);
         } catch (err: any) {
             toast.error(apiErrorMessage(err, 'Failed to start processing.'));
         } finally {
+            inFlight.current = false;
             setStarting(false);
         }
     };
 
     const handleReprocess = async (options: StructureOptions) => {
-        if (!courseId || busy) return;
+        if (!courseId || busy || inFlight.current) return;
+        inFlight.current = true;
+        const payload = { ...options };
+        setLastOptions(payload);
         setStarting(true);
         stopPolling();
         try {
-            const initial = await courseService.reprocessDocument(courseId, options);
+            const initial = await courseService.reprocessDocument(courseId, payload);
             setState((prev) => ({ ...initial, source_available: prev?.source_available ?? true }));
             pollTimer.current = setTimeout(() => poll(courseId), POLL_INTERVAL_MS);
         } catch (err: any) {
             toast.error(apiErrorMessage(err, 'Failed to start reprocessing.'));
         } finally {
+            inFlight.current = false;
             setStarting(false);
         }
     };
@@ -254,7 +272,8 @@ export function CourseProcessingPanel({
                         {!firstRun && (
                         <button
                             type="button"
-                            onClick={() => handleProcess()}
+                            // Re-reads the document with the settings behind the curriculum shown, never silently with defaults.
+                            onClick={() => handleProcess(currentOptions)}
                             disabled={busy || !docLink.trim() || docLinkInvalid}
                             className="flex items-center justify-center gap-2 px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium whitespace-nowrap"
                         >
@@ -354,9 +373,10 @@ export function CourseProcessingPanel({
                         />
                     )}
 
-                    {firstRun && (statusLoaded || !courseId) && (
+                    {firstRun && (statusLoaded || !courseId || starting) && (
                         <CustomizeCurriculumForm
                             mode="initial"
+                            initial={lastOptions}
                             busy={busy}
                             submitBlockedReason={!docLink.trim() ? 'Paste the document link above to process it.' : docLinkInvalid ? 'Fix the document link above first.' : null}
                             onSubmit={(options) => handleProcess(options)}
@@ -367,7 +387,7 @@ export function CourseProcessingPanel({
                         <CustomizeCurriculumForm
                             // Reset to the settings behind the curriculum shown, e.g. after a refresh.
                             key={draft?.run_id ?? 'current'}
-                            initial={draft?.options}
+                            initial={currentOptions}
                             busy={busy}
                             unavailableReason={statusLoaded && !state?.source_available
                                 ? 'Process the document once (button above) so the original content is stored; then you can customize the structure.'

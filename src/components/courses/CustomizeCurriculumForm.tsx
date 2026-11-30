@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Loader2, RefreshCw, Sparkles } from 'lucide-react';
-import type { ContentDensity, OrganizationStrategy, StructureOptions } from '@/types/structured-course';
+import type { ContentDensity, CountMode, OrganizationStrategy, StructureOptions } from '@/types/structured-course';
 
 export const MAX_TARGET_MODULES = 50;
 export const MAX_TARGET_LESSONS = 300;
@@ -20,9 +20,9 @@ const STRATEGIES: { value: OrganizationStrategy; label: string; help: string }[]
     { value: 'learning_path', label: 'Learning Path', help: 'Organize as a beginner-to-advanced sequence.' },
 ];
 
-export const DEFAULT_OPTIONS: StructureOptions = { targetModules: null, targetLessons: null, density: 'balanced', strategy: 'headings', instructions: '' };
+export const DEFAULT_OPTIONS: StructureOptions = { targetModules: null, targetLessons: null, density: 'balanced', strategy: 'headings', instructions: '', countMode: 'exact' };
 
-interface Fields { modules: string; lessons: string; density: ContentDensity; strategy: OrganizationStrategy; instructions: string }
+interface Fields { modules: string; lessons: string; density: ContentDensity; strategy: OrganizationStrategy; instructions: string; countMode: CountMode }
 
 const toFields = (o: StructureOptions): Fields => ({
     modules: o.targetModules?.toString() ?? '',
@@ -30,7 +30,20 @@ const toFields = (o: StructureOptions): Fields => ({
     density: o.density,
     strategy: o.strategy,
     instructions: o.instructions,
+    countMode: o.countMode ?? 'exact',
 });
+
+/**
+ * A module count written only in the free-text instructions ("Generate 8 modules")
+ * is a preference the AI may weigh; in the Target field it is enforced. Returns the
+ * count so the form can offer to move it there. Null when there is nothing to offer.
+ */
+export function moduleCountInInstructions(fields: Pick<Fields, 'modules' | 'instructions'>): number | null {
+    if (fields.modules.trim()) return null;
+    const match = fields.instructions.match(/\b(\d{1,3})\s+modules?\b/i);
+    const n = match ? Number(match[1]) : NaN;
+    return n >= 1 && n <= MAX_TARGET_MODULES ? n : null;
+}
 
 function parseCount(raw: string, label: string, max: number): { value: number | null; error?: string } {
     const text = raw.trim();
@@ -54,7 +67,7 @@ export function validateOptions(fields: Fields): { options: StructureOptions | n
     if (fields.instructions.length > MAX_INSTRUCTIONS_CHARS) errors.instructions = `Keep instructions under ${MAX_INSTRUCTIONS_CHARS} characters.`;
     if (Object.keys(errors).length) return { options: null, errors };
     return {
-        options: { targetModules: modules.value, targetLessons: lessons.value, density: fields.density, strategy: fields.strategy, instructions: fields.instructions.trim() },
+        options: { targetModules: modules.value, targetLessons: lessons.value, density: fields.density, strategy: fields.strategy, instructions: fields.instructions.trim(), countMode: fields.countMode },
         errors,
     };
 }
@@ -93,6 +106,7 @@ export function CustomizeCurriculumForm({ initial, busy, unavailableReason, onSu
     const { options, errors } = validateOptions(fields);
     const set = <K extends keyof Fields>(key: K, value: Fields[K]) => setFields((f) => ({ ...f, [key]: value }));
     const disabled = busy || !!unavailableReason;
+    const countHint = moduleCountInInstructions(fields);
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -129,8 +143,16 @@ export function CustomizeCurriculumForm({ initial, busy, unavailableReason, onSu
                 </div>
             </div>
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                Lessons are counted across all modules, not per module. These are targets: if the document can’t support them without hurting quality, you get the closest structure and a reason.
+                Lessons are counted across all modules, not per module.{' '}
+                {fields.countMode === 'exact'
+                    ? 'The module count is guaranteed. If the lesson count can’t be met, you’ll be asked to confirm before applying.'
+                    : 'These are approximate targets: if the document can’t support them, you get the closest structure and a reason.'}
             </p>
+            <label className="mt-2 flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300">
+                <input type="checkbox" disabled={disabled} checked={fields.countMode === 'approximate'}
+                    onChange={(e) => set('countMode', e.target.checked ? 'approximate' : 'exact')} />
+                Treat these numbers as approximate (let the AI deviate when the content suggests it)
+            </label>
 
             <fieldset className="mt-4" disabled={disabled}>
                 <legend className="text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Content density</legend>
@@ -163,6 +185,14 @@ export function CustomizeCurriculumForm({ initial, busy, unavailableReason, onSu
                 <textarea id="structure-instructions" rows={3} disabled={disabled} aria-invalid={!!show('instructions')}
                     placeholder="e.g. Keep advanced topics in separate modules. Maintain the original topic sequence."
                     className={inputClass(!!show('instructions'))} value={fields.instructions} onChange={(e) => set('instructions', e.target.value)} />
+                {countHint !== null && (
+                    <p role="status" className="mt-1 text-xs text-amber-700 dark:text-amber-300">
+                        Your instructions mention {countHint} modules. Instructions guide the AI; the target field enforces the count.{' '}
+                        <button type="button" disabled={disabled} className="font-semibold underline" onClick={() => set('modules', String(countHint))}>
+                            Set target modules to {countHint}
+                        </button>
+                    </p>
+                )}
                 <div className="mt-1 flex justify-between text-xs">
                     <span className="text-red-600 dark:text-red-400">{show('instructions')}</span>
                     <span className="text-gray-400 tabular-nums">{fields.instructions.length}/{MAX_INSTRUCTIONS_CHARS}</span>

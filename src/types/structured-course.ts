@@ -120,7 +120,16 @@ export interface StructureOptions {
     density: ContentDensity;
     strategy: OrganizationStrategy;
     instructions: string;
+    /**
+     * exact (default): target counts are requirements; the module count is enforced
+     * and any remaining miss must be acknowledged before applying.
+     * approximate: advisory targets; an explained deviation is accepted.
+     * Absent on drafts saved before this existed (read as exact).
+     */
+    countMode?: CountMode;
 }
+
+export type CountMode = 'exact' | 'approximate';
 
 export interface CurriculumDraft {
     run_id: number;
@@ -134,6 +143,9 @@ export interface CurriculumDraft {
         requestedLessons: number | null;
         generatedLessons: number;
         deviationReason: string;
+        countMode?: CountMode;
+        /** How the module count was brought to the target when the AI missed it. */
+        moduleCountCorrection?: 'none' | 'ai_regroup' | 'balanced_regroup';
     };
     needs_review: boolean;
     review_reasons: string[];
