@@ -30,6 +30,8 @@ import {
     Mic,
     KeyRound,
     UserCog,
+    Headset,
+    LifeBuoy,
     type LucideIcon,
 } from 'lucide-react';
 import { useStaffAccess, type StaffAccess } from '@/hooks/use-staff-access';
@@ -56,6 +58,7 @@ const ADMIN_NAV: NavItem[] = [
     { href: '/admin/discounts', label: 'Discounts', icon: TicketPercent },
     { href: '/admin/assessment-attempts', label: 'Attempts', icon: Mic },
     { href: '/admin/enrollments', label: 'Enrollments', icon: ClipboardCheck },
+    { href: '/admin/support', label: 'Support desk', icon: Headset },
     { href: '/leaderboard', label: 'Leaderboard', icon: Trophy },
 ];
 
@@ -85,6 +88,8 @@ function mentorNav(a: StaffAccess): NavItem[] {
     if (a.can('finance.manage_discounts')) items.push({ href: '/admin/discounts', label: 'Discounts', icon: TicketPercent });
     if (a.fullAdmin) items.push({ href: '/admin/assessment-attempts', label: 'Attempts', icon: Mic });
     if (a.fullAdmin || (a.can('students.manage_access') && a.me?.studentScope === 'all')) items.push({ href: '/admin/enrollments', label: 'Enrollments', icon: KeyRound });
+    // Help & Support desk: support team members (their queue) and support managers.
+    if (a.can('support.manage_tickets') || a.me?.supportStatus === 'active') items.push({ href: '/admin/support', label: 'Support desk', icon: Headset });
     // The leaderboard API admits students, teachers and admins (Full Admin mentors run as admin).
     if (a.fullAdmin) items.push({ href: '/leaderboard', label: 'Leaderboard', icon: Trophy });
     return items;
@@ -283,6 +288,7 @@ function ThemeToggle() {
 
 function ProfileDropdown({ user, logout }: { user: { id?: string; name?: string; role?: string; email?: string }, logout: () => void }) {
     const [isOpen, setIsOpen] = useState(false);
+    const pathname = usePathname() || '/';
     const ref = useRef<HTMLDivElement>(null);
 
     // Close on outside click / Escape
@@ -354,6 +360,14 @@ function ProfileDropdown({ user, logout }: { user: { id?: string; name?: string;
                             className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center gap-2.5 transition-colors"
                         >
                             <Settings className="w-4 h-4" /> Settings
+                        </Link>
+                        <Link
+                            role="menuitem"
+                            href={`/support?from=${encodeURIComponent(pathname)}`}
+                            onClick={() => setIsOpen(false)}
+                            className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center gap-2.5 transition-colors"
+                        >
+                            <LifeBuoy className="w-4 h-4" /> Help &amp; Support
                         </Link>
                         <Link
                             role="menuitem"

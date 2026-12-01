@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import {
     Bell, Check, Download, Eye, EyeOff, Laptop, Loader2, LogOut, Monitor, Moon, Palette, Shield, SlidersHorizontal,
-    Smartphone, Sun, Trash2, User, UserCircle, Lock, RotateCcw, type LucideIcon,
+    Smartphone, Sun, Trash2, User, UserCircle, Lock, RotateCcw, LifeBuoy, type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/components/layout/theme-provider';
@@ -79,10 +79,17 @@ export function SettingsPage() {
                             </li>
                         ))}
                     </ul>
+                    {/* Kept low-key: support is an escape hatch, not a destination. */}
+                    <Link href="/support?from=%2Fsettings" className="mt-4 flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 border-t border-gray-100 dark:border-gray-800 pt-3">
+                        <LifeBuoy className="w-4 h-4" /> Help &amp; Support
+                    </Link>
                 </nav>
                 <select value={section} onChange={(e) => go(e.target.value as SectionKey)} className="md:hidden w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2.5 text-sm font-medium text-gray-900 dark:text-white" aria-label="Settings section">
                     {SECTIONS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                 </select>
+                <Link href="/support?from=%2Fsettings" className="md:hidden -mt-3 inline-flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200">
+                    <LifeBuoy className="w-4 h-4" /> Help &amp; Support
+                </Link>
 
                 <section className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-5 sm:p-8 min-w-0">
                     {error ? (

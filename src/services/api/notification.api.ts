@@ -13,7 +13,8 @@ export type NotificationType =
     | 'MEETING_CANCELLED'
     | 'MEETING_REMINDER'
     | 'COURSE_ASSIGNED'
-    | 'COURSE_UPDATED';
+    | 'COURSE_UPDATED'
+    | 'SUPPORT_TICKET';
 
 export interface Notification {
     _id?: string;
@@ -27,6 +28,8 @@ export interface Notification {
     meeting_id?: string;
     status?: 'read' | 'unread';
     isRead?: boolean;
+    /** Free-form; `metadata.link` is a same-site deep link when present. */
+    metadata?: { link?: string; kind?: string; [k: string]: unknown };
     createdAt?: string;
     created_at?: string;
 }

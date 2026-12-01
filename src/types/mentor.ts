@@ -99,6 +99,8 @@ export interface MentorMe {
     batches: { id: string; name: string }[];
     can: Record<string, boolean>;
     effective: EffectiveAccess | null;
+    /** Help & Support team membership ('active' = handles tickets assigned to them). */
+    supportStatus?: 'active' | 'inactive' | null;
 }
 
 export interface MentorDashboard {

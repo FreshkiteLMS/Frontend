@@ -1,8 +1,10 @@
 "use client";
 
-import { X, UserPlus, ShoppingCart, Bell, Trash2, CheckCheck, Check, Video, Layers, BookOpen, AlarmClock, Ban, ShieldCheck } from 'lucide-react';
+import { X, UserPlus, ShoppingCart, Bell, Trash2, CheckCheck, Check, Video, Layers, BookOpen, AlarmClock, Ban, ShieldCheck, LifeBuoy } from 'lucide-react';
 import { Notification } from '@/services/api/notification.api';
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { safeInternalLink } from '@/lib/support';
 import { createPortal } from 'react-dom';
 
 interface NotificationSidebarProps {
@@ -65,6 +67,8 @@ function iconFor(type: string) {
             return { Icon: Ban, color: 'text-red-600 dark:text-red-400', bg: 'bg-red-100 dark:bg-red-900/30' };
         case 'ENROLLMENT_REQUEST':
             return { Icon: ShieldCheck, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-100 dark:bg-amber-900/30' };
+        case 'SUPPORT_TICKET':
+            return { Icon: LifeBuoy, color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-100 dark:bg-sky-900/30' };
         default:
             return { Icon: Bell, color: 'text-gray-600 dark:text-gray-400', bg: 'bg-gray-100 dark:bg-gray-700' };
     }
@@ -84,6 +88,7 @@ export function NotificationSidebar({
     // sticky header) would otherwise become the containing block of these
     // fixed elements and squeeze the panel into the header.
     const [mounted, setMounted] = useState(false);
+    const router = useRouter();
     useEffect(() => setMounted(true), []);
     useEffect(() => {
         if (!open) return;
@@ -166,11 +171,16 @@ export function NotificationSidebar({
                                 const unread = isUnread(n);
                                 const { Icon, color, bg } = iconFor(n.type);
                                 const time = relativeTime(n.created_at || n.createdAt);
+                                // Notifications that carry a same-site link (e.g. support tickets) open it.
+                                const link = safeInternalLink(n.metadata?.link);
 
                                 return (
                                     <li
                                         key={id}
-                                        onClick={() => unread && onMarkRead(id)}
+                                        onClick={() => {
+                                            if (unread) onMarkRead(id);
+                                            if (link) { onClose(); router.push(link); }
+                                        }}
                                         className={`group relative flex gap-3 px-5 py-4 transition-colors cursor-pointer ${
                                             unread
                                                 ? 'bg-blue-50/50 dark:bg-blue-900/10 hover:bg-blue-50 dark:hover:bg-blue-900/20'
