@@ -9,12 +9,15 @@ import { courseGroupService } from '@/services/api/courseGroupService';
 import { apiErrorMessage } from '@/services/api/discount.api';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type { CourseGroup } from '@/types/course';
+import { useStaffAccess } from '@/hooks/use-staff-access';
+import { MasterPlanPriceCard } from './master-plan-price-card';
 
 const inr = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(n || 0);
 
 /** Admin overview of every bundle (published and hidden). */
 export function BundleList() {
     const router = useRouter();
+    const { isSuperAdmin } = useStaffAccess();
     const [groups, setGroups] = useState<CourseGroup[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -84,12 +87,14 @@ export function BundleList() {
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
                 <div>
                     <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Bundles</h1>
-                    <p className="text-gray-500 dark:text-gray-400 text-sm mt-0.5">Manage course bundles, their courses and the order students take them in.</p>
+                    <p className="text-gray-500 dark:text-gray-400 text-sm mt-0.5">Set the Master plan price and manage course bundles, their courses and the order students take them in.</p>
                 </div>
                 <Link href="/admin/bundles/new" className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold shadow-sm transition-colors">
                     <Plus className="w-4 h-4" /> New bundle
                 </Link>
             </div>
+
+            <MasterPlanPriceCard canEdit={isSuperAdmin} />
 
             <div className="flex flex-col sm:flex-row gap-2 mb-4">
                 <div className="relative flex-1">
