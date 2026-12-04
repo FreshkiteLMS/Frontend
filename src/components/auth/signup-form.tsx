@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { Lock, User, Mail, AlertCircle, AtSign, Eye, EyeOff, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Lock, User, Mail, AlertCircle, AtSign, Eye, EyeOff, ArrowRight, CheckCircle2, Phone } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { nextParamFromLocation } from '@/lib/safe-redirect';
 import { authService } from '@/services/api/auth.api';
 import { useAuth } from '@/hooks/use-auth';
+import { COUNTRY_DIAL_CODES, DEFAULT_DIAL_CODE, buildPhone } from '@/lib/phone';
 
 const benefits = [
     '7+ expert-crafted learning tracks',
@@ -20,6 +21,8 @@ export function SignupForm() {
     const [lastName, setLastName] = useState('');
     const [username, setUsername] = useState('');
     const [email, setEmail] = useState('');
+    const [dialCode, setDialCode] = useState(DEFAULT_DIAL_CODE);
+    const [mobile, setMobile] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState('');
@@ -33,9 +36,14 @@ export function SignupForm() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
+        const built = buildPhone(dialCode, mobile);
+        if ('error' in built) {
+            setError(built.error);
+            return;
+        }
         setLoading(true);
         try {
-            const result = await authService.signup({ firstName, lastName, username, email, password });
+            const result = await authService.signup({ firstName, lastName, username, email, phone: built.phone, password });
             if (!result.success) {
                 setError(result.error || 'Signup failed');
                 setLoading(false);
@@ -205,6 +213,41 @@ export function SignupForm() {
                                     placeholder="your@email.com"
                                     required
                                 />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label htmlFor="mobile" className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
+                                Mobile Number
+                            </label>
+                            <div className="flex gap-2">
+                                <select
+                                    aria-label="Country code"
+                                    value={dialCode}
+                                    onChange={(e) => setDialCode(e.target.value)}
+                                    className="w-[7.5rem] shrink-0 px-3 py-3 text-sm border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all outline-none"
+                                >
+                                    {COUNTRY_DIAL_CODES.map((c) => (
+                                        <option key={c.code} value={c.code}>{c.label}</option>
+                                    ))}
+                                </select>
+                                <div className="relative flex-1">
+                                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                                        <Phone className="h-4 w-4 text-gray-400" />
+                                    </div>
+                                    <input
+                                        id="mobile"
+                                        type="tel"
+                                        inputMode="numeric"
+                                        autoComplete="tel-national"
+                                        maxLength={16}
+                                        value={mobile}
+                                        onChange={(e) => setMobile(e.target.value.replace(/[^\d\s-]/g, ''))}
+                                        className="block w-full pl-10 pr-4 py-3 text-sm border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all outline-none placeholder:text-gray-400"
+                                        placeholder={dialCode === DEFAULT_DIAL_CODE ? '98765 43210' : 'Mobile number'}
+                                        required
+                                    />
+                                </div>
                             </div>
                         </div>
 

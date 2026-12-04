@@ -5,13 +5,14 @@ import Cookies from 'js-cookie';
 import { env } from '@/config/env';
 
 export const authService = {
-    signup: async (data: { username: string; firstName: string; lastName?: string; email: string; password: string }): Promise<any> => {
+    signup: async (data: { username: string; firstName: string; lastName?: string; email: string; phone: string; password: string }): Promise<any> => {
         try {
             const payload = {
                 firstName: data.firstName,
                 lastName: data.lastName,
                 username: data.username,
                 email: data.email,
+                phone: data.phone,
                 password: data.password,
                 role: 'student'
             };
