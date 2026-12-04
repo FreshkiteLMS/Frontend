@@ -11,6 +11,7 @@ import {
     AlertTriangle,
     IndianRupee,
     TicketPercent,
+    Repeat,
     Mic,
     RefreshCw,
 } from 'lucide-react';
@@ -93,6 +94,7 @@ export function AdminDashboard() {
         { icon: ShieldCheck, label: 'Enrollment Management', description: 'Grant access and review requests', color: 'bg-amber-500', href: '/admin/enrollments' },
         { icon: BookOpen, label: 'Bundles', description: 'Edit bundles, courses & order', color: 'bg-rose-500', href: '/admin/bundles' },
         { icon: TicketPercent, label: 'Discounts', description: 'Coupons for courses, bundles & Master Plan', color: 'bg-violet-500', href: '/admin/discounts' },
+        { icon: Repeat, label: 'Instalments', description: 'UPI Autopay plans & recurring payments', color: 'bg-blue-500', href: '/admin/instalments' },
         { icon: Mic, label: 'Attempt Requests', description: 'Audio assessment attempt limits', color: 'bg-teal-500', href: '/admin/assessment-attempts' },
     ];
     const toWorkspace = (view: string) => {

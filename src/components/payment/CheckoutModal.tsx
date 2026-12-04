@@ -1,12 +1,24 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { BadgePercent, Check, Loader2, Lock, Tag, X } from 'lucide-react';
+import { BadgePercent, CalendarClock, Check, Info, Loader2, Lock, Repeat, Tag, X } from 'lucide-react';
 import { Modal } from '@/components/ui/modal';
 import { discountService, apiErrorMessage, type CouponQuote } from '@/services/api/discount.api';
+import type { InstalmentOption } from '@/services/api/instalment.api';
 import { formatPaise } from '@/lib/money';
 
 export type AppliedCoupon = Extract<CouponQuote, { valid: true }>;
+export type PaymentMode = 'full' | 'instalments';
+
+/** Instalment choice for the checkout sheet (all figures from the server). */
+export interface InstalmentChoice {
+    loading: boolean;
+    option: InstalmentOption | null;
+    mode: PaymentMode;
+    onModeChange: (mode: PaymentMode) => void;
+    consent: boolean;
+    onConsentChange: (value: boolean) => void;
+}
 
 /**
  * Order summary + coupon entry before Razorpay opens. Every figure shown for
@@ -27,6 +39,7 @@ export function CheckoutModal({
     couponError,
     onCouponError,
     onPay,
+    instalments,
 }: {
     open: boolean;
     onClose: () => void;
@@ -41,6 +54,8 @@ export function CheckoutModal({
     couponError: string | null;
     onCouponError: (message: string | null) => void;
     onPay: () => void;
+    /** Optional: offer UPI Autopay instalments when the product has a plan. */
+    instalments?: InstalmentChoice;
 }) {
     const [code, setCode] = useState('');
     const [checking, setChecking] = useState(false);
@@ -53,6 +68,17 @@ export function CheckoutModal({
     const original = applied?.originalAmount ?? listPrice;
     const discount = applied?.discountAmount ?? 0;
     const total = applied?.finalAmount ?? listPrice;
+
+    const plan = instalments?.option?.plan ?? null;
+    const instalmentsAvailable = !!instalments?.option?.available && !!plan;
+    const instalmentMode = instalments?.mode === 'instalments' && instalmentsAvailable;
+    const upiLabel = plan?.methods.upiAutopay ? 'UPI Autopay' : 'Card / bank e-mandate';
+    const payDisabled = paying || checking || (instalmentMode && (!instalments?.consent || !!instalments?.loading));
+    const payLabel = paying
+        ? 'Preparing secure payment…'
+        : instalmentMode && plan
+            ? `Authorise ${upiLabel} · pay ${formatPaise(plan.firstChargeAmount, currency)} now`
+            : `Pay ${formatPaise(total, currency)}`;
 
     const apply = async (e?: React.FormEvent) => {
         e?.preventDefault();
@@ -99,11 +125,11 @@ export function CheckoutModal({
                     <button
                         type="button"
                         onClick={onPay}
-                        disabled={paying || checking}
+                        disabled={payDisabled}
                         className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-70 disabled:cursor-not-allowed text-white font-bold text-sm py-3 shadow-lg shadow-blue-600/20 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-900"
                     >
                         {paying ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <Lock className="w-4 h-4" aria-hidden="true" />}
-                        {paying ? 'Preparing secure payment…' : `Pay ${formatPaise(total, currency)}`}
+                        {payLabel}
                     </button>
                     <p className="text-center text-[11px] text-gray-500 dark:text-gray-400">
                         Payments are processed securely by Razorpay. The final amount is confirmed by our server.
@@ -178,6 +204,89 @@ export function CheckoutModal({
                     )}
                 </section>
 
+                {/* Payment option: full payment or UPI Autopay instalments */}
+                {instalments && (instalments.loading || plan) && (
+                    <section aria-labelledby="pay-mode-heading">
+                        <h3 id="pay-mode-heading" className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">
+                            <Repeat className="w-3.5 h-3.5" aria-hidden="true" /> How would you like to pay?
+                        </h3>
+                        {instalments.loading && !plan ? (
+                            <div className="h-24 rounded-xl bg-gray-100 dark:bg-gray-800 animate-pulse" role="status" aria-label="Checking instalment options" />
+                        ) : plan ? (
+                            <div role="radiogroup" aria-label="Payment option" className="grid gap-2">
+                                <ModeCard
+                                    checked={!instalmentMode}
+                                    onSelect={() => instalments.onModeChange('full')}
+                                    disabled={paying}
+                                    title="Pay in full"
+                                    detail={`${formatPaise(total, currency)} once`}
+                                />
+                                <ModeCard
+                                    checked={instalmentMode}
+                                    onSelect={() => instalmentsAvailable && instalments.onModeChange('instalments')}
+                                    disabled={paying || !instalmentsAvailable}
+                                    title={plan.period === 'monthly' && plan.interval === 1 ? 'UPI Autopay / Monthly Instalments' : `UPI Autopay / ${plan.frequencyLabel} instalments`}
+                                    detail={instalmentsAvailable
+                                        ? `${plan.instalmentCount} payments of ${formatPaise(plan.instalmentAmount, currency)}${plan.firstChargeAmount !== plan.instalmentAmount ? ` (first ${formatPaise(plan.firstChargeAmount, currency)})` : ''}`
+                                        : 'Not available for this purchase'}
+                                />
+                                {!instalmentsAvailable && instalments.option?.reason && (
+                                    <p className="flex items-start gap-1.5 text-xs text-gray-600 dark:text-gray-400" role="note">
+                                        <Info className="w-3.5 h-3.5 mt-px shrink-0" aria-hidden="true" /> {instalments.option.reason}
+                                    </p>
+                                )}
+                            </div>
+                        ) : null}
+
+                        {instalmentMode && plan && (
+                            <div className="mt-3 rounded-xl border border-blue-100 dark:border-blue-900/50 bg-blue-50/60 dark:bg-blue-900/15 p-4 space-y-3 ui-fade-in" aria-live="polite">
+                                {plan.upiNotice && (
+                                    <p className="flex items-start gap-1.5 text-xs font-medium text-amber-800 dark:text-amber-300" role="note">
+                                        <Info className="w-3.5 h-3.5 mt-px shrink-0" aria-hidden="true" /> {plan.upiNotice}
+                                    </p>
+                                )}
+                                <ol className="space-y-1.5 text-sm" aria-label="Instalment schedule">
+                                    <li className="flex justify-between gap-4">
+                                        <span className="text-gray-700 dark:text-gray-300">Today — instalment 1{plan.upfrontAmount > 0 ? ' (includes upfront)' : ''}</span>
+                                        <span className="tabular-nums font-semibold text-gray-900 dark:text-white">{formatPaise(plan.firstChargeAmount, currency)}</span>
+                                    </li>
+                                    <li className="flex justify-between gap-4">
+                                        <span className="text-gray-700 dark:text-gray-300">Then {plan.instalmentCount - 1} × {plan.frequencyLabel.toLowerCase()}</span>
+                                        <span className="tabular-nums font-semibold text-gray-900 dark:text-white">{formatPaise(plan.instalmentAmount, currency)} each</span>
+                                    </li>
+                                    <li className="flex justify-between gap-4 pt-1.5 border-t border-dashed border-blue-200 dark:border-blue-800">
+                                        <span className="font-bold text-gray-900 dark:text-white">Total over {plan.instalmentCount} payments</span>
+                                        <span className="tabular-nums font-black text-gray-900 dark:text-white">{formatPaise(plan.total, currency)}</span>
+                                    </li>
+                                </ol>
+                                <ul className="space-y-1 text-xs text-gray-600 dark:text-gray-400">
+                                    <li className="flex gap-1.5"><CalendarClock className="w-3.5 h-3.5 mt-px shrink-0" aria-hidden="true" />
+                                        {plan.methods.upiAutopay
+                                            ? 'You will approve a UPI Autopay mandate in your UPI app with your UPI PIN.'
+                                            : 'You will authorise a recurring mandate on your card or bank account.'}
+                                        {' '}Later instalments are then debited automatically on schedule.
+                                    </li>
+                                    <li className="flex gap-1.5"><Info className="w-3.5 h-3.5 mt-px shrink-0" aria-hidden="true" />
+                                        If a debit fails, Razorpay retries it; your access continues for {plan.graceDays} day{plan.graceDays === 1 ? '' : 's'} while it is unpaid. This is a recurring payment plan from us, not a bank EMI or loan.
+                                    </li>
+                                </ul>
+                                <label className="flex items-start gap-2.5 text-xs text-gray-800 dark:text-gray-200 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        checked={instalments.consent}
+                                        onChange={(e) => instalments.onConsentChange(e.target.checked)}
+                                        disabled={paying}
+                                        className="mt-0.5 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                    />
+                                    <span>
+                                        I authorise {plan.instalmentCount} automatic payments totalling {formatPaise(plan.total, currency)} as shown above. I understand that cancelling later stops future payments but does not refund payments already made.
+                                    </span>
+                                </label>
+                            </div>
+                        )}
+                    </section>
+                )}
+
                 {/* Summary */}
                 <section aria-label="Price summary" className="rounded-xl border border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 p-4">
                     <dl className="space-y-2 text-sm">
@@ -205,5 +314,28 @@ export function CheckoutModal({
                 </section>
             </div>
         </Modal>
+    );
+}
+
+function ModeCard({ checked, onSelect, disabled, title, detail }: { checked: boolean; onSelect: () => void; disabled?: boolean; title: string; detail: string }) {
+    return (
+        <button
+            type="button"
+            role="radio"
+            aria-checked={checked}
+            disabled={disabled}
+            onClick={onSelect}
+            className={`flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed ${checked
+                ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-900/20 dark:border-blue-500'
+                : 'border-gray-200 dark:border-gray-700 hover:border-blue-300 dark:hover:border-blue-700'} ${disabled && !checked ? 'opacity-60' : ''}`}
+        >
+            <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${checked ? 'border-blue-600' : 'border-gray-300 dark:border-gray-600'}`} aria-hidden="true">
+                {checked && <span className="h-2 w-2 rounded-full bg-blue-600" />}
+            </span>
+            <span className="min-w-0">
+                <span className="block text-sm font-bold text-gray-900 dark:text-white">{title}</span>
+                <span className="block text-xs text-gray-600 dark:text-gray-400">{detail}</span>
+            </span>
+        </button>
     );
 }

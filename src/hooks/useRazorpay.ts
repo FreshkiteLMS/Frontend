@@ -10,15 +10,28 @@ export interface RazorpayResponse {
     razorpay_signature: string;
 }
 
+/** Checkout response for a subscription (UPI Autopay / recurring mandate). */
+export interface RazorpaySubscriptionResponse {
+    razorpay_payment_id: string;
+    razorpay_subscription_id: string;
+    razorpay_signature: string;
+}
+
 interface RazorpayOptions {
     key: string;
-    amount: number;
-    currency: string;
+    /** One-time orders only; a subscription's amount comes from its plan. */
+    amount?: number;
+    currency?: string;
     name: string;
     description?: string;
     image?: string;
-    order_id: string;
-    handler: (response: RazorpayResponse) => void;
+    /** One-time order checkout. */
+    order_id?: string;
+    /** Subscription checkout (mandate authorisation + first charge). */
+    subscription_id?: string;
+    /** Checkout display config, e.g. hide payment methods a plan doesn't allow. */
+    config?: Record<string, unknown>;
+    handler: (response: any) => void;
     prefill?: {
         name?: string;
         email?: string;
@@ -37,7 +50,7 @@ interface RazorpayOptions {
 export const useRazorpay = () => {
     const [isLoaded, setIsLoaded] = useState(false);
 
-    const displayRazorpay = async (options: RazorpayOptions) => {
+    const displayRazorpay = async (options: RazorpayOptions, onFailed?: (description: string) => void) => {
         const res = await loadRazorpayScript();
 
         if (!res) {
@@ -58,10 +71,11 @@ export const useRazorpay = () => {
                 source: error.source,
                 step: error.step,
                 reason: error.reason,
-                order_id: error.metadata.order_id,
-                payment_id: error.metadata.payment_id
+                order_id: error.metadata?.order_id,
+                payment_id: error.metadata?.payment_id
             });
             toast.error(`Payment failed: ${error.description || 'Please try again.'}`);
+            onFailed?.(error.description || 'Payment failed');
         });
 
         rzp.open();

@@ -32,6 +32,8 @@ import {
     UserCog,
     Headset,
     LifeBuoy,
+    Repeat,
+    CreditCard,
     type LucideIcon,
 } from 'lucide-react';
 import { useStaffAccess, type StaffAccess } from '@/hooks/use-staff-access';
@@ -57,6 +59,7 @@ const ADMIN_NAV: NavItem[] = [
     { href: '/admin/mentors', label: 'Mentors', icon: UserCog },
     { href: '/admin/bundles', label: 'Bundles', icon: Package },
     { href: '/admin/discounts', label: 'Discounts', icon: TicketPercent },
+    { href: '/admin/instalments', label: 'Instalments', icon: Repeat },
     { href: '/admin/assessment-attempts', label: 'Attempts', icon: Mic },
     { href: '/admin/enrollments', label: 'Enrollments', icon: ClipboardCheck },
     { href: '/admin/support', label: 'Support desk', icon: Headset },
@@ -69,6 +72,7 @@ const STUDENT_NAV: NavItem[] = [
     { href: '/student/batches', label: 'My Batches', icon: Layers },
     { href: '/student/meetings', label: 'Meetings', icon: CalendarDays },
     { href: '/student/access-requests', label: 'Access Requests', icon: KeyRound },
+    { href: '/student/payments', label: 'Payments', icon: CreditCard },
     { href: '/friends', label: 'Friends', icon: HeartHandshake },
     { href: '/leaderboard', label: 'Leaderboard', icon: Trophy },
 ];
@@ -87,6 +91,7 @@ function mentorNav(a: StaffAccess): NavItem[] {
     if (a.can('students.view')) items.push({ href: '/admin/students', label: 'Students', icon: Users });
     if (a.fullAdmin) items.push({ href: '/admin/bundles', label: 'Bundles', icon: Package });
     if (a.can('finance.manage_discounts')) items.push({ href: '/admin/discounts', label: 'Discounts', icon: TicketPercent });
+    if (a.can('finance.view_payments')) items.push({ href: '/admin/instalments', label: 'Instalments', icon: Repeat });
     if (a.fullAdmin) items.push({ href: '/admin/assessment-attempts', label: 'Attempts', icon: Mic });
     if (a.fullAdmin || (a.can('students.manage_access') && a.me?.studentScope === 'all')) items.push({ href: '/admin/enrollments', label: 'Enrollments', icon: KeyRound });
     // Help & Support desk: support team members (their queue) and support managers.

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Crown, Lock, Pencil } from 'lucide-react';
+import Link from 'next/link';
+import { Crown, Lock, Pencil, Repeat } from 'lucide-react';
 import { pricingService, type MasterPlanPrice } from '@/services/api/pricing.api';
 import { apiErrorMessage, apiFieldErrors } from '@/services/api/discount.api';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -115,6 +116,9 @@ export function MasterPlanPriceCard({ canEdit }: { canEdit: boolean }) {
                             ) : (
                                 <span className="inline-flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400"><Lock className="w-3.5 h-3.5" aria-hidden="true" /> Only an administrator can change this</span>
                             )}
+                            <Link href="/admin/instalments?product=ALL_IN_ONE:ALL_IN_ONE" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-200 dark:border-blue-900 text-sm font-semibold text-blue-700 dark:text-blue-300 hover:bg-white/70 dark:hover:bg-blue-900/30">
+                                <Repeat className="w-3.5 h-3.5" aria-hidden="true" /> Instalments
+                            </Link>
                             <span className="text-xs text-gray-500 dark:text-gray-400 w-full">
                                 {data.updatedBy ? `Last changed by ${data.updatedBy.name} on ${fmtDate(data.updatedAt)}` : 'Not changed in the admin panel yet'}
                             </span>

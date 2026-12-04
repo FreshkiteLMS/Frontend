@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
-    BarChart3, BookOpen, ChevronLeft, ChevronRight, Edit, Eye, FileText, Layers, MessageSquare, Plus, Search, TicketPercent, Trash2, UserPlus, Users, Video,
+    BarChart3, BookOpen, ChevronLeft, ChevronRight, Edit, Eye, FileText, Layers, MessageSquare, Plus, Repeat, Search, TicketPercent, Trash2, UserPlus, Users, Video,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { adminInsightsService } from '@/services/api/admin-insights.api';
@@ -492,6 +492,9 @@ function CoursesPanel() {
                                                 </Link>
                                                 <Link href={`/admin/discounts?product=${encodeURIComponent(`course:${c.id}`)}`} className="flex w-full items-center gap-2 px-3 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-700">
                                                     <TicketPercent className="h-3.5 w-3.5" aria-hidden="true" /> View coupons
+                                                </Link>
+                                                <Link href={`/admin/instalments?product=${encodeURIComponent(`COURSE:${c.id}`)}`} className="flex w-full items-center gap-2 px-3 py-1.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-700">
+                                                    <Repeat className="h-3.5 w-3.5" aria-hidden="true" /> Instalments
                                                 </Link>
                                                 <button type="button" onClick={() => setConfirm({ kind: c.status === 'active' ? 'unpublish' : 'publish', c })} className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-700">
                                                     <FileText className="h-3.5 w-3.5" aria-hidden="true" /> {c.status === 'active' ? 'Unpublish' : 'Publish'}

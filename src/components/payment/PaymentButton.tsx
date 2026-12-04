@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useRazorpay } from '../../hooks/useRazorpay';
 import { paymentService } from '../../services/api/payment.api';
@@ -11,7 +11,9 @@ import { refreshCourseAccess } from '@/hooks/use-course-access';
 import { useAuth } from '@/hooks/use-auth';
 import { apiErrorMessage } from '@/services/api/discount.api';
 import { formatPaise } from '@/lib/money';
-import { CheckoutModal, type AppliedCoupon } from './CheckoutModal';
+import { CheckoutModal, type AppliedCoupon, type PaymentMode } from './CheckoutModal';
+import { instalmentService, type InstalmentOption } from '../../services/api/instalment.api';
+import type { RazorpaySubscriptionResponse } from '../../hooks/useRazorpay';
 
 interface PaymentButtonProps {
     amount: number; // Amount in smallest unit (e.g., paise) — display only; the server prices the order
@@ -40,6 +42,30 @@ export default function PaymentButton({ amount, currency, courseId, itemType, pr
     const [couponError, setCouponError] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [isVerifying, setIsVerifying] = useState(false);
+    // UPI Autopay instalments (offered only when the server says the product has an eligible plan).
+    const [instalmentOption, setInstalmentOption] = useState<InstalmentOption | null>(null);
+    const [optionLoading, setOptionLoading] = useState(false);
+    const [mode, setMode] = useState<PaymentMode>('full');
+    const [consent, setConsent] = useState(false);
+
+    // Re-price the instalment plan whenever the sheet opens or the coupon changes.
+    const couponCode = coupon?.coupon.code;
+    useEffect(() => {
+        if (!checkoutOpen || !user || user.role !== 'student') return;
+        let cancelled = false;
+        setOptionLoading(true);
+        instalmentService.options(courseId, couponCode)
+            .then((o) => {
+                if (cancelled) return;
+                setInstalmentOption(o);
+                if (!o.available) setMode('full');
+            })
+            .catch(() => { if (!cancelled) { setInstalmentOption(null); setMode('full'); } })
+            .finally(() => { if (!cancelled) setOptionLoading(false); });
+        return () => { cancelled = true; };
+    }, [checkoutOpen, courseId, couponCode, user]);
+    // The consent is for one specific schedule: ask again whenever the schedule changes.
+    useEffect(() => { setConsent(false); }, [couponCode, mode]);
 
     const openCheckout = (e?: React.MouseEvent) => {
         if (e) {
@@ -59,7 +85,89 @@ export default function PaymentButton({ amount, currency, courseId, itemType, pr
         setCheckoutOpen(true);
     };
 
+    const handleInstalments = async () => {
+        setIsLoading(true);
+        try {
+            // The server prices, validates and creates the Razorpay subscription;
+            // only the product, the coupon code and the consent are sent.
+            const started = await instalmentService.start(courseId, couponCode);
+            const methods = started.methods;
+            const hide: Array<{ method: string }> = [];
+            if (!methods.upiAutopay) hide.push({ method: 'upi' });
+            if (!methods.otherMandates) hide.push({ method: 'card' }, { method: 'emandate' }, { method: 'netbanking' });
+            setCheckoutOpen(false);
+            await displayRazorpay({
+                key: started.keyId || env.RAZORPAY_KEY_ID,
+                subscription_id: started.razorpaySubscriptionId,
+                name: 'Freshkite LMS',
+                description: `${(productName || 'Instalment plan').slice(0, 200)} · ${started.subscription.totalCount} instalments`,
+                ...(hide.length ? { config: { display: { hide, preferences: { show_default_blocks: true } } } } : {}),
+                handler: async (response: RazorpaySubscriptionResponse) => {
+                    try {
+                        setIsVerifying(true);
+                        // The server checks the signature against ITS stored subscription id and
+                        // fetches the payment from Razorpay; nothing here is trusted for access.
+                        const result = await instalmentService.verify({
+                            subscriptionId: started.subscription.id,
+                            razorpay_payment_id: response.razorpay_payment_id,
+                            razorpay_subscription_id: response.razorpay_subscription_id,
+                            razorpay_signature: response.razorpay_signature,
+                        });
+                        await refreshCourseAccess();
+                        setCoupon(null);
+                        if (result.processing) {
+                            toast('Autopay authorised. We\'re waiting for Razorpay to confirm your first instalment — this usually takes a minute.', { icon: '⏳', duration: 7000 });
+                        } else {
+                            toast.success('Instalment plan active — you now have access.');
+                        }
+                        router.push(`/student/payments?subscription=${encodeURIComponent(started.subscription.id)}`);
+                    } catch (err) {
+                        toast.error(apiErrorMessage(err, 'We could not confirm the authorisation. If money was debited, it will be reconciled automatically — check Payments shortly.'));
+                    } finally {
+                        setIsVerifying(false);
+                    }
+                },
+                modal: {
+                    // Closed without authorising: bring the sheet back (choice kept, consent asked again).
+                    ondismiss: () => { setConsent(false); setCheckoutOpen(true); },
+                },
+                prefill: {
+                    name: userDetails?.name || '',
+                    email: userDetails?.email || '',
+                    contact: userDetails?.contact || '',
+                },
+                theme: { color: '#3399cc' },
+            });
+        } catch (error: any) {
+            const code = error.response?.data?.error?.code;
+            if (code === 'ALREADY_OWNED') {
+                setCheckoutOpen(false);
+                toast.success('You already have access — no payment needed.');
+                await refreshCourseAccess();
+                router.push('/student');
+                return;
+            }
+            if (code === 'SUBSCRIPTION_EXISTS') {
+                setCheckoutOpen(false);
+                toast('You already have an instalment plan for this.', { icon: 'ℹ️' });
+                router.push('/student/payments');
+                return;
+            }
+            if (typeof code === 'string' && code.startsWith('COUPON_')) {
+                setCoupon(null);
+                setCouponError(apiErrorMessage(error));
+                setCheckoutOpen(true);
+                return;
+            }
+            toast.error(apiErrorMessage(error, 'Could not start the instalment plan. Nothing was charged — please try again.'));
+            if (onFailure) onFailure(error);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
     const handlePayment = async () => {
+        if (mode === 'instalments' && instalmentOption?.available) return handleInstalments();
         setIsLoading(true);
         try {
             // 1. Create the order. Only WHAT is bought and the coupon CODE are
@@ -145,6 +253,12 @@ export default function PaymentButton({ amount, currency, courseId, itemType, pr
                 router.push('/student');
                 return;
             }
+            if (code === 'SUBSCRIPTION_EXISTS') {
+                setCheckoutOpen(false);
+                toast('You have an instalment plan for this — manage it from Payments.', { icon: 'ℹ️' });
+                router.push('/student/payments');
+                return;
+            }
             // The coupon stopped being valid between "Apply" and "Pay" (expired,
             // limit reached…): drop it and say why; the price shown reverts.
             if (typeof code === 'string' && code.startsWith('COUPON_')) {
@@ -198,6 +312,14 @@ export default function PaymentButton({ amount, currency, courseId, itemType, pr
                 couponError={couponError}
                 onCouponError={setCouponError}
                 onPay={handlePayment}
+                instalments={user?.role === 'student' ? {
+                    loading: optionLoading,
+                    option: instalmentOption,
+                    mode,
+                    onModeChange: setMode,
+                    consent,
+                    onConsentChange: setConsent,
+                } : undefined}
             />
         </>
     );

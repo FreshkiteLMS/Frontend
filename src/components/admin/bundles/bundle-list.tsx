@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { ArrowLeft, BookOpen, Eye, EyeOff, Layers, Package, Pencil, Plus, Search, ShoppingBag, TicketPercent, Trash2 } from 'lucide-react';
+import { ArrowLeft, BookOpen, Eye, EyeOff, Layers, Package, Pencil, Plus, Repeat, Search, ShoppingBag, TicketPercent, Trash2 } from 'lucide-react';
 import { courseGroupService } from '@/services/api/courseGroupService';
 import { apiErrorMessage } from '@/services/api/discount.api';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -164,6 +164,10 @@ export function BundleList() {
                                 <Link href={`/admin/discounts?create=${encodeURIComponent(`BUNDLE:${g._id}`)}`} aria-label={`Create a discount for ${g.name}`} title="Create discount"
                                     className="p-2 rounded-lg text-gray-400 hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-900/20">
                                     <TicketPercent className="w-4 h-4" />
+                                </Link>
+                                <Link href={`/admin/instalments?product=${encodeURIComponent(`BUNDLE:${g._id}`)}`} aria-label={`Instalment plan for ${g.name}`} title="UPI Autopay instalments"
+                                    className="p-2 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20">
+                                    <Repeat className="w-4 h-4" />
                                 </Link>
                                 <button onClick={() => setDeleting(g)} aria-label={`Delete ${g.name}`} title="Delete"
                                     className="p-2 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20">
