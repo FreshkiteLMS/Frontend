@@ -67,7 +67,9 @@ export function PurchaseAction({ product, size = 'sm', label, secondary }: {
                 : access.fullAccess;
 
     if (isOwned) {
-        const href = product.type === 'course' ? `/student/courses/${product.id}` : '/student';
+        // A bundle opens its learning path; the All-In-One plan, the overview.
+        const href = product.type === 'course' ? `/student/courses/${product.id}`
+            : product.type === 'bundle' ? `/student/learning?bundle=${encodeURIComponent(product.id)}` : '/student';
         return (
             <Link href={href} className={`${owned} ${sz}`}>
                 <CheckCircle2 className="w-4 h-4" aria-hidden="true" />

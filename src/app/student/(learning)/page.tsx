@@ -3,7 +3,6 @@
 import { useEffect, useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { StudentDashboard } from '@/components/dashboard/student-dashboard';
-import { Header } from '@/components/layout/header';
 import { studentService } from '@/services/api/student.api';
 import { Loader2 } from 'lucide-react';
 
@@ -48,7 +47,7 @@ function StudentPageContent() {
 
     if (loading) {
         return (
-            <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 dark:bg-gray-900 gap-4">
+            <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4">
                 <Loader2 className="w-10 h-10 text-blue-600 animate-spin" />
                 <p className="text-gray-500 font-medium">Preparing your workspace...</p>
             </div>
@@ -59,18 +58,14 @@ function StudentPageContent() {
         return null; // Redirecting...
     }
 
-    return (
-        <>
-            <Header />
-            <StudentDashboard />
-        </>
-    );
+    // The header and learning sidebar come from the (learning) layout.
+    return <StudentDashboard />;
 }
 
 export default function StudentPage() {
     return (
         <Suspense fallback={
-            <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 dark:bg-gray-900 gap-4">
+            <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4">
                 <Loader2 className="w-10 h-10 text-blue-600 animate-spin" />
                 <p className="text-gray-500 font-medium">Preparing your workspace...</p>
             </div>

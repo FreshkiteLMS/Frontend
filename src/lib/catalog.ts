@@ -87,3 +87,36 @@ export const studentStoreHref = (target: { course?: string; bundle?: string }) =
     target.course ? `/student/courses?course=${encodeURIComponent(target.course)}`
         : target.bundle ? `/student/courses?bundle=${encodeURIComponent(target.bundle)}`
             : '/student/courses';
+
+// ─── Bundle summaries (derived only from the bundle's real courses) ─────────
+
+/** Skills a bundle covers: its courses' tags, most common first, de-duplicated case-insensitively. */
+export function bundleSkills(courses: Pick<CatalogCourse, 'tags'>[], limit = 6): string[] {
+    const counts = new Map<string, { label: string; n: number }>();
+    for (const c of courses) {
+        for (const raw of c.tags ?? []) {
+            const label = String(raw).trim();
+            if (!label) continue;
+            const key = label.toLowerCase();
+            const hit = counts.get(key);
+            if (hit) hit.n++; else counts.set(key, { label, n: 1 });
+        }
+    }
+    return Array.from(counts.values()).sort((a, b) => b.n - a.n).slice(0, limit).map(s => s.label);
+}
+
+/** Total estimated hours — only when every course states its own estimate (never a guess). */
+export function bundleHours(courses: Pick<CatalogCourse, 'estimatedHours'>[]): number | null {
+    if (!courses.length || courses.some(c => !c.estimatedHours || c.estimatedHours <= 0)) return null;
+    return Math.round(courses.reduce((s, c) => s + (c.estimatedHours ?? 0), 0));
+}
+
+const LEVEL_ORDER = ['beginner', 'intermediate', 'advanced'] as const;
+/** "Beginner → Advanced" from the courses' stated difficulty; null when none is stated. */
+export function bundleLevelRange(courses: Pick<CatalogCourse, 'difficulty'>[]): { from: string; to: string } | null {
+    const idx = courses.map(c => LEVEL_ORDER.indexOf(c.difficulty as typeof LEVEL_ORDER[number])).filter(i => i >= 0);
+    if (!idx.length) return null;
+    const from = LEVEL_ORDER[Math.min(...idx)];
+    const to = LEVEL_ORDER[Math.max(...idx)];
+    return { from: difficultyLabel(from)!, to: difficultyLabel(to)! };
+}

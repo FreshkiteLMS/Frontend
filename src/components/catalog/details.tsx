@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { BadgePercent, BookOpenCheck, CheckCircle2, ChevronDown, Clock, Layers, ListChecks, Mic, Package, Sparkles, Tag, Target, TicketPercent } from 'lucide-react';
 import type { CatalogBundleDetail, CatalogCourseDetail } from '@/types/catalog';
 import { catalogService } from '@/services/api/catalog.api';
-import { categoryLabel, difficultyLabel, formatINR, moduleWord, unitLabel } from '@/lib/catalog';
+import { bundleHours, bundleLevelRange, bundleSkills, categoryLabel, difficultyLabel, formatINR, moduleWord, unitLabel } from '@/lib/catalog';
 import { CurriculumAccordion } from './curriculum-accordion';
 import { PurchaseAction } from './purchase-action';
 import { BundlePrice, bundleDetailsHref } from './bundle-card';
@@ -320,18 +320,79 @@ export function BundleDetails({ bundle, variant = 'page', onOpenCourse, secondar
         bundle.totals.modules > 0 ? `${bundle.totals.modules} modules of structured content across the bundle` : null,
     ].filter(Boolean) as string[];
 
+    const skills = bundleSkills(bundle.courses, 12);
+    const hours = bundleHours(bundle.courses);
+    const levels = bundleLevelRange(bundle.courses);
+    const objectives = Array.from(new Set(bundle.courses.flatMap(c => c.learningObjectives))).slice(0, 8);
+    const facts = [
+        { icon: Package, label: 'Courses', value: String(bundle.courseCount) },
+        bundle.totals.modules > 0 && { icon: Layers, label: 'Modules', value: String(bundle.totals.modules) },
+        bundle.totals.lessons > 0 && { icon: ListChecks, label: 'Lessons', value: bundle.totals.lessons.toLocaleString('en-IN') },
+        hours && { icon: Clock, label: 'Est. time', value: `${hours} h` },
+        levels && { icon: Target, label: 'Level', value: levels.from === levels.to ? levels.from : `${levels.from} → ${levels.to}` },
+    ].filter(Boolean) as { icon: typeof Layers; label: string; value: string }[];
+
     const main = (
         <div className="min-w-0">
+            {bundle.imageUrl && (
+                <div className="rounded-2xl overflow-hidden aspect-[21/9] mb-6 bg-gray-100 dark:bg-gray-800">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- admin-provided URLs on arbitrary hosts */}
+                    <img src={bundle.imageUrl} alt="" className="w-full h-full object-cover" />
+                </div>
+            )}
             <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 px-2.5 py-1 rounded-full">
-                <Package className="w-3 h-3" aria-hidden="true" /> Bundle · {bundle.courseCount} courses
+                <Package className="w-3 h-3" aria-hidden="true" /> Learning path · {bundle.courseCount} courses
             </span>
             <Title className={`mt-3 font-black tracking-tight text-gray-900 dark:text-white leading-[1.08] ${isPage ? 'text-3xl sm:text-4xl lg:text-5xl' : 'text-2xl sm:text-3xl'}`}>{bundle.name}</Title>
             {bundle.description && <p className="mt-4 text-base sm:text-lg text-gray-600 dark:text-gray-400 leading-relaxed whitespace-pre-line">{bundle.description}</p>}
 
+            <dl className="mt-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                {facts.map(f => (
+                    <div key={f.label} className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 px-3.5 py-3">
+                        <dt className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400"><f.icon className="w-3.5 h-3.5" aria-hidden="true" />{f.label}</dt>
+                        <dd className="mt-1 text-base font-black text-gray-900 dark:text-white">{f.value}</dd>
+                    </div>
+                ))}
+            </dl>
+
             <div className={`mt-8 ${isPage ? 'lg:hidden' : ''}`}><BundlePricingPanel bundle={bundle} secondary={secondary} /></div>
 
+            {objectives.length > 0 && (
+                <section className="mt-10">
+                    <h3 className="text-lg font-black tracking-tight text-gray-900 dark:text-white mb-4">What you’ll learn</h3>
+                    <ul className="grid sm:grid-cols-2 gap-x-6 gap-y-3">
+                        {objectives.map(o => (
+                            <li key={o} className="flex gap-2.5 text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
+                                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" aria-hidden="true" /> {o}
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
+
+            {skills.length > 0 && (
+                <section className="mt-10">
+                    <h3 className="text-lg font-black tracking-tight text-gray-900 dark:text-white mb-4">Skills covered</h3>
+                    <ul className="flex flex-wrap gap-2">
+                        {skills.map(t => <li key={t} className="text-sm font-semibold px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300">{t}</li>)}
+                    </ul>
+                </section>
+            )}
+
+            {levels && (
+                <section className="mt-10">
+                    <h3 className="text-lg font-black tracking-tight text-gray-900 dark:text-white mb-2">Who it’s for</h3>
+                    <p className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
+                        {levels.from === levels.to
+                            ? `Every course in this path is ${levels.from.toLowerCase()} level.`
+                            : `The path starts at ${levels.from.toLowerCase()} level and builds up to ${levels.to.toLowerCase()} — follow the courses in order.`}
+                    </p>
+                </section>
+            )}
+
             <section className="mt-10">
-                <h3 className="text-lg font-black tracking-tight text-gray-900 dark:text-white mb-4">What’s included</h3>
+                <h3 className="text-lg font-black tracking-tight text-gray-900 dark:text-white mb-1">Your learning path</h3>
+                <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">{bundle.courseCount} courses in the recommended order. Open any course to see its full curriculum.</p>
                 <ol className="space-y-3">
                     {bundle.courses.map((c, i) => <BundleCourseItem key={c.id} course={c} index={i} onOpenCourse={onOpenCourse} />)}
                 </ol>
@@ -347,6 +408,7 @@ export function BundleDetails({ bundle, variant = 'page', onOpenCourse, secondar
                     ))}
                 </ul>
             </section>
+
         </div>
     );
 

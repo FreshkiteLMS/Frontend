@@ -7,6 +7,7 @@ import { useTheme } from '@/components/layout/theme-provider';
 import { useState, useEffect } from 'react';
 import { Sun, Moon, Settings, LogOut, LayoutDashboard } from 'lucide-react';
 import { useCourseAccess } from '@/hooks/use-course-access';
+import { BrandLogo } from '@/components/layout/brand-logo';
 
 export function SellingNavbar() {
     const { user, logout } = useAuth();
@@ -24,13 +25,8 @@ export function SellingNavbar() {
 
     return (
         <nav className="bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800 transition-colors duration-200 sticky top-0 z-50 h-16">
-            <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-4">
-                <Link href="/student" className="flex items-center gap-2 group">
-                    <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center transform group-hover:rotate-12 transition-transform shadow-md">
-                        <span className="text-white font-black text-xs leading-none">🪁</span>
-                    </div>
-                    <span className="text-gray-900 dark:text-white font-black text-xl tracking-tight">Freshkite</span>
-                </Link>
+            <div className="max-w-[1400px] mx-auto px-4 h-full flex items-center justify-between gap-4">
+                <BrandLogo />
                 <div className="flex items-center gap-3">
                     {showDashboard && (
                         <Link

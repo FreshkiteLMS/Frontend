@@ -6,7 +6,7 @@ import { GroupDocumentLink } from '@/components/courses/GroupDocumentLink';
 export interface BundleCourseItem {
     id: string;
     title: string;
-    thumbnail_url?: string;
+    thumbnail_url?: string | null;
     templateType?: string;
     progress?: number;
     completedSections?: number;
@@ -17,7 +17,7 @@ export interface BundleCourseItem {
 export interface BundleItem {
     id: string;
     name: string;
-    image_url?: string;
+    image_url?: string | null;
     document_url?: string | null;
     progress?: number;
     status?: string;

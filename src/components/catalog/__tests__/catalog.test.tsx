@@ -7,9 +7,17 @@ const auth = vi.hoisted(() => ({ user: null as null | { id: string; role: string
 const getMyAccess = vi.hoisted(() => vi.fn());
 const getCatalog = vi.hoisted(() => vi.fn());
 const getCourse = vi.hoisted(() => vi.fn());
+const getStudentCourses = vi.hoisted(() => vi.fn());
 
 vi.mock('@/hooks/use-auth', () => ({ useAuth: () => ({ user: auth.user, isLoading: false }) }));
-vi.mock('@/services/api/student.api', () => ({ studentService: { getMyAccess } }));
+vi.mock('@/services/api/student.api', () => ({ studentService: { getMyAccess, getStudentCourses, getDashboardStats: vi.fn().mockResolvedValue({ id: null }) } }));
+vi.mock('@/services/api/account.api', () => ({
+    profileService: {
+        get: vi.fn().mockResolvedValue({ restricted: false, academic: { stats: null, activity: null } }),
+        timeline: vi.fn().mockResolvedValue({ data: [{ type: 'lesson_completed', at: new Date(Date.now() - 2 * 86_400_000).toISOString(), title: 'Generics', course_id: 'uuid-ts', course_title: 'TypeScript Pro', detail: null }] }),
+        problems: vi.fn(),
+    },
+}));
 vi.mock('@/services/api/catalog.api', () => ({ catalogService: { getCatalog, getCourse, getBundle: vi.fn() } }));
 vi.mock('@/components/payment/PaymentButton', () => ({
     default: ({ label, courseId }: { label?: string; courseId: string }) => <button type="button" data-item={courseId}>{label ?? 'Buy Now'}</button>,
@@ -23,6 +31,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 import { filterCourses, DEFAULT_FILTERS, loginHref, studentStoreHref } from '@/lib/catalog';
 import { __resetCatalogStore } from '@/hooks/use-catalog';
+import { __resetLearningStores } from '@/hooks/use-my-learning';
 import { PurchaseAction } from '../purchase-action';
 import { CurriculumAccordion } from '../curriculum-accordion';
 import { CatalogBundleCard } from '../bundle-card';
@@ -74,7 +83,9 @@ beforeEach(() => {
     vi.clearAllMocks();
     auth.user = null;
     __resetCatalogStore();
+    __resetLearningStores();
     getCatalog.mockResolvedValue(catalog);
+    getStudentCourses.mockResolvedValue({ displayItems: [] });
     window.history.replaceState(null, '', '/student/courses');
 });
 afterEach(cleanup);
@@ -161,10 +172,28 @@ describe('CatalogBundleCard', () => {
 });
 
 describe('CourseSellingPage (student store)', () => {
+    test('opens on Bundles with an outcome-focused heading and no catalogue counts', async () => {
+        signIn();
+        getMyAccess.mockResolvedValue(access({}));
+        render(<CourseSellingPage />);
+        const bundlesTab = await screen.findByRole('tab', { name: /Bundles/ });
+        expect(bundlesTab.getAttribute('aria-selected')).toBe('true');
+        expect(screen.getAllByRole('tab').map(t => t.textContent?.replace(/\d+$/, '').trim())).toEqual(['Bundles', 'All courses', 'My courses']);
+        expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Build Skills. Unlock Your Potential.');
+        expect(screen.queryByText('Find your next course')).toBeNull();
+        expect(screen.queryByText('Modules')).toBeNull();
+        const panel = screen.getByRole('tabpanel', { name: /Bundles/ });
+        expect(await within(panel).findByRole('heading', { name: 'Web Development' })).toBeTruthy();
+        expect(within(panel).getByRole('button', { name: /Explore bundle/ })).toBeTruthy();
+        expect(within(panel).getByRole('button', { name: 'Buy bundle' })).toBeTruthy();
+        expect(window.location.search).toBe('');
+    });
+
     test('lists every published course from the catalog', async () => {
         signIn();
         getMyAccess.mockResolvedValue(access({}));
         render(<CourseSellingPage />);
+        fireEvent.click(await screen.findByRole('tab', { name: /All courses/ }));
         const panel = await screen.findByRole('tabpanel', { name: /All courses/ });
         await waitFor(() => expect(within(panel).getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(['TypeScript Pro', 'DSA Sheet', 'HTML Basics']));
         expect(getCatalog).toHaveBeenCalledTimes(1);
@@ -175,11 +204,12 @@ describe('CourseSellingPage (student store)', () => {
         getMyAccess.mockResolvedValue(access({ fullAccess: true, courses: [entry(html, ['full_access']), entry(ts, ['full_access']), entry(dsa, ['full_access'])] }));
         render(<CourseSellingPage />);
         expect(await screen.findByText('You have full access to every course')).toBeTruthy();
+        fireEvent.click(screen.getByRole('tab', { name: /All courses/ }));
         await waitFor(() => expect(screen.getAllByRole('link', { name: /Go to course/ }).length).toBe(3));
         expect(screen.queryByRole('button', { name: 'Enroll now' })).toBeNull();
         fireEvent.click(screen.getByRole('tab', { name: /Bundles/ }));
         expect(screen.queryByRole('button', { name: /Get full access/ })).toBeNull();
-        expect(screen.getByRole('link', { name: /Enrolled · Continue learning/ }).getAttribute('href')).toBe('/student');
+        expect(screen.getByRole('link', { name: /Enrolled · Continue learning/ }).getAttribute('href')).toBe('/student/learning?bundle=bundle-web');
         expect(screen.queryByRole('button', { name: /Request Admin Approval/ })).toBeNull();
     });
 
@@ -201,13 +231,17 @@ describe('CourseSellingPage (student store)', () => {
         expect(await screen.findByRole('button', { name: 'Buy bundle' })).toBeTruthy();
     });
 
-    test('My courses lists only what the student owns', async () => {
+    test('My courses lists only what the student owns, with progress and a continue action', async () => {
         signIn();
         getMyAccess.mockResolvedValue(access({ courses: [entry(ts)] }));
+        getStudentCourses.mockResolvedValue({ displayItems: [{ type: 'individual', id: ts.id, title: ts.title, progress: 40, completedSections: 2, totalSections: 5, status: 'in-progress' }] });
         render(<CourseSellingPage />);
         fireEvent.click(await screen.findByRole('tab', { name: /My courses/ }));
         const panel = await screen.findByRole('tabpanel', { name: /My courses/ });
         await waitFor(() => expect(within(panel).getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(['TypeScript Pro']));
+        expect(await within(panel).findByText('40%')).toBeTruthy();
+        expect(within(panel).getByRole('link', { name: /Continue learning/ }).getAttribute('href')).toBe('/student/courses/uuid-ts');
+        expect(await within(panel).findByText(/Last activity/)).toBeTruthy();
     });
 
     test('a ?course= link (the post-login return target) opens that course’s details', async () => {

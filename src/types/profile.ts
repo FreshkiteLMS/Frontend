@@ -121,6 +121,8 @@ export interface ProfileFull {
             calendar: Array<{ date: string; count: number }>;
             streak: { current: number; longest: number; active_today: boolean };
             timezone: string;
+            /** Distinct learning days over the whole history (older APIs omit it). */
+            learning_days?: number;
         } | null;
         goals: GoalView[] | null;
     } | null;

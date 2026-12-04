@@ -37,6 +37,7 @@ import {
 import { useStaffAccess, type StaffAccess } from '@/hooks/use-staff-access';
 import { notificationService, Notification } from '@/services/api/notification.api';
 import { NotificationSidebar } from '@/components/layout/notification-sidebar';
+import { BrandLogo } from '@/components/layout/brand-logo';
 import { getSocket, joinUserRoom } from '@/services/socket';
 import { useChatBadge } from '@/hooks/use-chat-socket';
 import toast from 'react-hot-toast';
@@ -127,7 +128,6 @@ export function Header() {
     const displayUser = mounted ? user : null;
     const staff = useStaffAccess();
     const role = displayUser?.role as string | undefined;
-    const homeHref = mounted && user?.role === 'admin' ? '/admin' : mounted && (user?.role as string) === 'mentor' ? '/mentor' : '/student';
     const nav = role === 'admin' ? ADMIN_NAV : role === 'mentor' ? mentorNav(staff) : role === 'student' ? STUDENT_NAV : GUEST_NAV;
 
     return (
@@ -135,14 +135,7 @@ export function Header() {
         // containing block of fixed-position descendants (menus, overlays).
         <header className="sticky top-0 z-50 h-16 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 transition-colors">
             <div className="max-w-[1400px] mx-auto h-full px-4 flex items-center gap-4">
-                <Link href={homeHref} className="flex flex-col group shrink-0 mr-2">
-                    <span className="text-xl font-black tracking-tight text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors leading-none">
-                        fresh<span className="text-blue-600 dark:text-blue-400">kite</span>
-                    </span>
-                    <span className="text-[9px] uppercase tracking-[0.2em] text-gray-400 dark:text-gray-500 font-semibold -mt-0.5">
-                        Earn while you learn
-                    </span>
-                </Link>
+                <BrandLogo className="mr-2" />
 
                 {/* Desktop navigation: icons with hover labels */}
                 <nav className="hidden md:flex items-center gap-1 flex-1 min-w-0" aria-label="Main">

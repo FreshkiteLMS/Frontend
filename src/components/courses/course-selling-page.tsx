@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { MotionConfig } from "framer-motion";
-import { BookOpen, CheckCircle2, GraduationCap, KeyRound, Package } from "lucide-react";
+import { BookOpen, CheckCircle2, GraduationCap, KeyRound, Package, PlayCircle } from "lucide-react";
 import { SellingNavbar } from "@/components/layout/selling-navbar";
 import { HomeFooter } from "@/components/home/HomeFooter";
 import { bundleCourses } from "@/components/home/BundleShowcase";
 import { CourseExplorer } from "@/components/catalog/course-explorer";
-import { CatalogCourseCard } from "@/components/catalog/course-card";
-import { AllAccessCard, CatalogBundleCard } from "@/components/catalog/bundle-card";
+import { AllAccessCard, BundleCardSkeleton, CatalogBundleCard } from "@/components/catalog/bundle-card";
+import { MyCoursesPanel } from "@/components/catalog/my-courses-panel";
 import { BundleDetailsLoader, CourseDetailsLoader } from "@/components/catalog/details";
 import { EmptyState, ErrorState, Reveal, useMounted } from "@/components/catalog/ui";
 import { Modal } from "@/components/ui/modal";
@@ -36,7 +36,7 @@ function readLocation(): { open: Open; tab: Tab | null } {
 }
 function writeLocation(open: Open, tab: Tab) {
     const q = new URLSearchParams();
-    if (tab !== "courses") q.set("tab", tab);
+    if (tab !== "bundles") q.set("tab", tab);
     if (open) q.set(open.type, open.id);
     const qs = q.toString();
     window.history.replaceState(window.history.state, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
@@ -55,7 +55,8 @@ export function CourseSellingPage() {
     const access = useCourseAccess();
     const { catalog, loading, error, retry } = useCatalog();
 
-    const [tab, setTab] = useState<Tab>("courses");
+    // Bundles first: a learning path is the most valuable way in, so it's the default view.
+    const [tab, setTab] = useState<Tab>("bundles");
     const [open, setOpen] = useState<Open>(null);
 
     useEffect(() => {
@@ -82,8 +83,8 @@ export function CourseSellingPage() {
     const openCourse = (c: CatalogCourse) => show({ type: "course", id: c.id });
 
     const tabs: { key: Tab; label: string; icon: typeof BookOpen; count?: number }[] = [
-        { key: "courses", label: "All courses", icon: BookOpen, count: catalog?.courses.length },
         { key: "bundles", label: "Bundles", icon: Package, count: catalog ? catalog.bundles.length + (catalog.allAccess.price > 0 && catalog.courses.length ? 1 : 0) : undefined },
+        { key: "courses", label: "All courses", icon: BookOpen, count: catalog?.courses.length },
         ...(isStudent ? [{ key: "mine" as Tab, label: "My courses", icon: GraduationCap, count: access.ready ? myCourses.length : undefined }] : []),
     ];
 
@@ -100,40 +101,34 @@ export function CourseSellingPage() {
                     <div className="hero-blob absolute -top-32 -right-24 w-[520px] h-[520px] rounded-full bg-blue-600/20 blur-3xl pointer-events-none" aria-hidden="true" />
                     <div className="hero-blob hero-blob--slow absolute -bottom-40 -left-24 w-[420px] h-[420px] rounded-full bg-indigo-600/20 blur-3xl pointer-events-none" aria-hidden="true" />
                     <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-24 sm:pt-16 sm:pb-28">
-                        <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-300">Course store</p>
-                        <h1 className="mt-3 text-3xl sm:text-5xl font-black tracking-tight leading-[1.08]">
-                            {mounted && access.fullAccess ? "You have full access to every course" : "Find your next course"}
+                        <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-300">Freshkite learning paths</p>
+                        <h1 className="mt-3 text-3xl sm:text-5xl font-black tracking-tight leading-[1.08] max-w-3xl">
+                            {mounted && access.fullAccess ? "You have full access to every course" : "Build Skills. Unlock Your Potential."}
                         </h1>
                         <p className="mt-4 text-blue-100/80 text-base sm:text-lg max-w-2xl">
                             {mounted && access.fullAccess
                                 ? "Everything below is already unlocked for you — open any course to start learning."
-                                : "Browse every course and bundle, open the full curriculum, and enroll when you’re ready. Coupons can be applied at checkout."}
+                                : "Choose a learning path, master practical skills and move closer to your career goals."}
                         </p>
-                        {catalog && catalog.stats.courses > 0 && (
-                            <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-4">
-                                {[
-                                    { label: "Courses", value: catalog.stats.courses },
-                                    { label: "Modules", value: catalog.stats.modules },
-                                    { label: "Bundles", value: catalog.stats.bundles },
-                                    ...(isStudent && access.ready ? [{ label: "You’re enrolled in", value: myCourses.length }] : []),
-                                ].filter(s => s.value > 0 || s.label.startsWith("You")).map(s => (
-                                    <div key={s.label}>
-                                        <dt className="text-xs font-semibold text-blue-200/70">{s.label}</dt>
-                                        <dd className="text-2xl font-black tabular-nums">{s.value.toLocaleString("en-IN")}</dd>
-                                    </div>
+                        {!(mounted && access.fullAccess) && (
+                            <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-blue-100/85">
+                                {["Structured paths, in a recommended order", "See the full curriculum before you buy", "Coupons applied at checkout"].map(t => (
+                                    <li key={t} className="inline-flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-300" aria-hidden="true" />{t}</li>
                                 ))}
-                            </dl>
+                            </ul>
                         )}
-                        {mounted && access.fullAccess && (
-                            <Link href="/student" className="mt-8 inline-flex items-center gap-2 bg-white text-blue-700 hover:bg-blue-50 font-black px-6 py-3 rounded-xl text-sm shadow-xl shadow-blue-950/30">
-                                <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Continue learning
-                            </Link>
-                        )}
-                        {isStudent && (
-                            <Link href="/student/access-requests" className="mt-6 ml-0 sm:ml-1 inline-flex items-center gap-1.5 text-sm font-semibold text-blue-200 hover:text-white">
-                                <KeyRound className="w-4 h-4" aria-hidden="true" /> Your access requests
-                            </Link>
-                        )}
+                        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+                            {mounted && access.hasAnyAccess && (
+                                <Link href="/student" className="inline-flex items-center gap-2 bg-white text-blue-700 hover:bg-blue-50 font-black px-6 py-3 rounded-xl text-sm shadow-xl shadow-blue-950/30">
+                                    <PlayCircle className="w-4 h-4" aria-hidden="true" /> Continue learning
+                                </Link>
+                            )}
+                            {isStudent && (
+                                <Link href="/student/access-requests" className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-200 hover:text-white">
+                                    <KeyRound className="w-4 h-4" aria-hidden="true" /> Your access requests
+                                </Link>
+                            )}
+                        </div>
                     </div>
                 </header>
 
@@ -169,16 +164,11 @@ export function CourseSellingPage() {
                             </div>
 
                             <div id="store-panel-bundles" role="tabpanel" aria-labelledby="store-tab-bundles" hidden={tab !== "bundles"}>
-                                {catalog && catalog.allAccess.price > 0 && catalog.courses.length > 0 && !access.fullAccess && (
-                                    <div className="mb-8">
-                                        <AllAccessCard
-                                            price={catalog.allAccess.price}
-                                            courseCount={catalog.allAccess.courseCount}
-                                            secondary={requestControl("ALL_IN_ONE", "ALL_IN_ONE", "Master Subscription")}
-                                        />
-                                    </div>
-                                )}
-                                {loading ? null : catalog && catalog.bundles.length > 0 ? (
+                                {loading ? (
+                                    <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6" aria-busy="true" aria-label="Loading bundles">
+                                        {[0, 1, 2].map(i => <li key={i}><BundleCardSkeleton /></li>)}
+                                    </ul>
+                                ) : catalog && catalog.bundles.length > 0 ? (
                                     <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                                         {catalog.bundles.map((b, i) => (
                                             <Reveal as="li" key={b.id} delay={(i % 3) * 0.06}>
@@ -192,25 +182,29 @@ export function CourseSellingPage() {
                                         ))}
                                     </ul>
                                 ) : (
-                                    <EmptyState icon={<Package className="w-6 h-6" />} title="No bundles available yet." description="Check back soon or explore individual courses." />
+                                    <EmptyState
+                                        icon={<Package className="w-6 h-6" />}
+                                        title="No bundles available yet."
+                                        description="Check back soon or explore individual courses."
+                                        action={<button type="button" onClick={() => switchTab("courses")} className="px-4 py-2 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-semibold">Browse all courses</button>}
+                                    />
+                                )}
+                                {catalog && catalog.allAccess.price > 0 && catalog.courses.length > 0 && !access.fullAccess && (
+                                    <div className="mt-10">
+                                        <p className="text-sm font-bold text-gray-900 dark:text-white mb-3">Want everything?</p>
+                                        <AllAccessCard
+                                            price={catalog.allAccess.price}
+                                            courseCount={catalog.allAccess.courseCount}
+                                            secondary={requestControl("ALL_IN_ONE", "ALL_IN_ONE", "Master Subscription")}
+                                        />
+                                    </div>
                                 )}
                             </div>
 
                             {isStudent && (
                                 <div id="store-panel-mine" role="tabpanel" aria-labelledby="store-tab-mine" hidden={tab !== "mine"}>
-                                    {!access.ready ? (
-                                        <p className="text-sm text-gray-500" role="status">Checking your enrollments…</p>
-                                    ) : myCourses.length ? (
-                                        <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-                                            {myCourses.map(c => <li key={c.id}><CatalogCourseCard course={c} onOpenCourse={openCourse} inBundle={false} /></li>)}
-                                        </ul>
-                                    ) : (
-                                        <EmptyState
-                                            icon={<GraduationCap className="w-6 h-6" />}
-                                            title="You haven’t enrolled in a course yet"
-                                            description="Courses you buy, get through a bundle or are given access to will appear here."
-                                            action={<button type="button" onClick={() => switchTab("courses")} className="px-4 py-2 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-semibold">Browse courses</button>}
-                                        />
+                                    {tab === "mine" && (
+                                        <MyCoursesPanel courses={myCourses} ready={access.ready} onBrowse={() => switchTab("bundles")} />
                                     )}
                                 </div>
                             )}
