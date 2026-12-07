@@ -1,6 +1,6 @@
 "use client";
 
-import { X, UserPlus, ShoppingCart, Bell, Trash2, CheckCheck, Check, Video, Layers, BookOpen, AlarmClock, Ban, ShieldCheck, LifeBuoy } from 'lucide-react';
+import { X, UserPlus, ShoppingCart, Bell, Trash2, CheckCheck, Check, Video, Layers, BookOpen, AlarmClock, Ban, ShieldCheck, LifeBuoy, Award } from 'lucide-react';
 import { Notification } from '@/services/api/notification.api';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -69,6 +69,8 @@ function iconFor(type: string) {
             return { Icon: ShieldCheck, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-100 dark:bg-amber-900/30' };
         case 'SUPPORT_TICKET':
             return { Icon: LifeBuoy, color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-100 dark:bg-sky-900/30' };
+        case 'CERTIFICATE_GENERATED':
+            return { Icon: Award, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-100 dark:bg-amber-900/30' };
         default:
             return { Icon: Bell, color: 'text-gray-600 dark:text-gray-400', bg: 'bg-gray-100 dark:bg-gray-700' };
     }

@@ -11,8 +11,9 @@ export function proxy(request: NextRequest) {
     // Public paths accessible without authentication
     const publicPaths = ['/', '/login', '/signup', '/team', '/success-stories'];
     // Shared profiles (/u/:username) are viewable signed out; the API decides what's public.
-    // The course catalog (/catalog, /catalog/:courseId, /catalog/bundles/:id) is public too.
-    if (publicPaths.includes(pathname) || pathname.startsWith('/u/') || pathname === '/catalog' || pathname.startsWith('/catalog/')) {
+    // The course catalog (/catalog, /catalog/:courseId, /catalog/bundles/:id) is public too,
+    // and so is certificate verification (/verify, /verify/:id — what certificate QR codes open).
+    if (publicPaths.includes(pathname) || pathname.startsWith('/u/') || pathname === '/catalog' || pathname.startsWith('/catalog/') || pathname === '/verify' || pathname.startsWith('/verify/')) {
         // If logged-in user visits login/signup, redirect to home
         if (hasToken && (pathname === '/login' || pathname === '/signup')) {
             return NextResponse.redirect(new URL('/', request.url));

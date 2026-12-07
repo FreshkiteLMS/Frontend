@@ -34,6 +34,7 @@ import {
     LifeBuoy,
     Repeat,
     CreditCard,
+    Award,
     type LucideIcon,
 } from 'lucide-react';
 import { useStaffAccess, type StaffAccess } from '@/hooks/use-staff-access';
@@ -63,6 +64,7 @@ const ADMIN_NAV: NavItem[] = [
     { href: '/admin/assessment-attempts', label: 'Attempts', icon: Mic },
     { href: '/admin/enrollments', label: 'Enrollments', icon: ClipboardCheck },
     { href: '/admin/support', label: 'Support desk', icon: Headset },
+    { href: '/admin/certificates', label: 'Certificates', icon: Award },
     { href: '/leaderboard', label: 'Leaderboard', icon: Trophy },
 ];
 
@@ -96,6 +98,8 @@ function mentorNav(a: StaffAccess): NavItem[] {
     if (a.fullAdmin || (a.can('students.manage_access') && a.me?.studentScope === 'all')) items.push({ href: '/admin/enrollments', label: 'Enrollments', icon: KeyRound });
     // Help & Support desk: support team members (their queue) and support managers.
     if (a.can('support.manage_tickets') || a.me?.supportStatus === 'active') items.push({ href: '/admin/support', label: 'Support desk', icon: Headset });
+    // Certificates: the permission plus All-Student access (the API refuses batch-scoped mentors).
+    if (a.fullAdmin || (a.can('certificates.manage') && a.me?.studentScope === 'all')) items.push({ href: '/admin/certificates', label: 'Certificates', icon: Award });
     // The leaderboard API admits students, teachers and admins (Full Admin mentors run as admin).
     if (a.fullAdmin) items.push({ href: '/leaderboard', label: 'Leaderboard', icon: Trophy });
     return items;
@@ -349,6 +353,16 @@ function ProfileDropdown({ user, logout }: { user: { id?: string; name?: string;
                                 className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center gap-2.5 transition-colors"
                             >
                                 <UserRound className="w-4 h-4" /> My profile
+                            </Link>
+                        )}
+                        {user?.role === 'student' && (
+                            <Link
+                                role="menuitem"
+                                href="/certificates"
+                                onClick={() => setIsOpen(false)}
+                                className="w-full px-4 py-2 text-left text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/50 flex items-center gap-2.5 transition-colors"
+                            >
+                                <Award className="w-4 h-4" /> My Certificates
                             </Link>
                         )}
                         <Link
