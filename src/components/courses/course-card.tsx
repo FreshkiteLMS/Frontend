@@ -4,7 +4,6 @@ import { Course } from '@/types/course';
 import { Clock, BarChart, Check, BookOpen } from 'lucide-react';
 import Link from 'next/link';
 import PaymentButton from '../payment/PaymentButton';
-import { useAuth } from '@/hooks/use-auth';
 import { useCourseAccess } from '@/hooks/use-course-access';
 
 interface CourseCardProps {
@@ -16,7 +15,6 @@ interface CourseCardProps {
 }
 
 export function CourseCard({ course, compact = false, showSubContent = false, subContent = [], isOwned = false }: CourseCardProps) {
-    const { user } = useAuth();
     const access = useCourseAccess();
     const isCohort = (course as any).type === 'cohort' || (course as any).is_group;
     // Direct, batch, bundle or full access — resolved by the server.
@@ -148,16 +146,7 @@ export function CourseCard({ course, compact = false, showSubContent = false, su
                         <div className="w-full h-[38px] rounded-xl bg-gray-100 dark:bg-gray-800 animate-pulse" aria-label="Checking your access" />
                     ) : (
                         <PaymentButton
-                            amount={(course.price || 0) * 100}
-                            currency="INR"
-                            courseId={(course as any)._id || course.id}
-                            itemType={isCohort ? 'bundle' : 'course'}
-                            productName={course.title}
-                            userDetails={{
-                                name: user?.name || '',
-                                email: user?.email || '',
-                                contact: (user as any)?.contact || ''
-                            }}
+                            itemId={(course as any)._id || course.id}
                             label="Enroll Now"
                             className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-xs transition-all flex items-center justify-center"
                         />

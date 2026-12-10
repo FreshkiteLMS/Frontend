@@ -7,10 +7,8 @@ import PaymentButton from '@/components/payment/PaymentButton';
 import { useAuth } from '@/hooks/use-auth';
 import { useCourseAccess } from '@/hooks/use-course-access';
 import { loginHref, studentStoreHref } from '@/lib/catalog';
+import { ALL_ACCESS_ITEM_ID, checkoutHref } from '@/lib/checkout';
 import { useMounted } from './ui';
-
-/** Product id for the All-In-One plan, as the existing checkout expects it. */
-export const ALL_ACCESS_ITEM_ID = 'master-subscription';
 
 export type PurchasableProduct =
     | { type: 'course'; id: string; mongoId?: string; name: string; price: number }
@@ -33,7 +31,7 @@ const defaultLabel = (p: PurchasableProduct) => (p.type === 'course' ? 'Enroll n
  *  - staff → nothing (they don't buy);
  *  - student, access still loading → placeholder (never offer to buy something owned);
  *  - owned (directly, via a bundle or full access) → open it;
- *  - otherwise → the existing PaymentButton (coupon sheet → Razorpay → server verification).
+ *  - otherwise → the checkout page (coupon, payment plan, Razorpay, server verification).
  */
 export function PurchaseAction({ product, size = 'sm', label, secondary }: {
     product: PurchasableProduct;
@@ -48,12 +46,14 @@ export function PurchaseAction({ product, size = 'sm', label, secondary }: {
     const sz = SIZES[size];
     const text = label ?? defaultLabel(product);
 
-    const storeTarget = product.type === 'course' ? { course: product.id } : product.type === 'bundle' ? { bundle: product.id } : {};
+    // After signing in: a course or bundle reopens its details; the All-In-One plan goes to checkout.
+    const afterLogin = product.type === 'course' ? studentStoreHref({ course: product.id })
+        : product.type === 'bundle' ? studentStoreHref({ bundle: product.id }) : checkoutHref(ALL_ACCESS_ITEM_ID);
 
     // Server render and first client render agree on the signed-out state.
     if (!mounted || !user) {
         return (
-            <Link href={loginHref(studentStoreHref(storeTarget))} className={`${primary} ${sz}`}>
+            <Link href={loginHref(afterLogin)} className={`${primary} ${sz}`}>
                 <Lock className="w-4 h-4 opacity-80" aria-hidden="true" />
                 {text}
             </Link>
@@ -94,12 +94,7 @@ export function PurchaseAction({ product, size = 'sm', label, secondary }: {
     return (
         <div className="w-full space-y-2">
             <PaymentButton
-                amount={Math.round(product.price * 100)}
-                currency="INR"
-                courseId={product.type === 'course' ? product.id : product.type === 'bundle' ? product.id : ALL_ACCESS_ITEM_ID}
-                itemType={product.type === 'course' ? 'course' : 'bundle'}
-                productName={product.name}
-                userDetails={{ name: user.name || '', email: user.email || '', contact: '' }}
+                itemId={product.type === 'all-access' ? ALL_ACCESS_ITEM_ID : product.id}
                 label={text}
                 className={`${primary} ${sz}`}
             />

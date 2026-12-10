@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { MotionConfig } from "framer-motion";
-import { BookOpen, CheckCircle2, GraduationCap, KeyRound, Package, PlayCircle } from "lucide-react";
+import { BookOpen, GraduationCap, KeyRound, Package, PlayCircle } from "lucide-react";
 import { SellingNavbar } from "@/components/layout/selling-navbar";
 import { HomeFooter } from "@/components/home/HomeFooter";
 import { bundleCourses } from "@/components/home/BundleShowcase";
 import { CourseExplorer } from "@/components/catalog/course-explorer";
-import { AllAccessCard, BundleCardSkeleton, CatalogBundleCard } from "@/components/catalog/bundle-card";
+import { BundleCardSkeleton, CatalogBundleCard } from "@/components/catalog/bundle-card";
+import { MasterPlanCard } from "@/components/catalog/master-plan-card";
 import { MyCoursesPanel } from "@/components/catalog/my-courses-panel";
 import { BundleDetailsLoader, CourseDetailsLoader } from "@/components/catalog/details";
 import { EmptyState, ErrorState, Reveal, useMounted } from "@/components/catalog/ui";
@@ -45,7 +46,7 @@ function writeLocation(open: Open, tab: Tab) {
 /**
  * Student "Buy Courses" store. Same catalog, cards, curriculum and details as
  * the public homepage; adds enrollment state, My Courses and approval requests.
- * Purchases go through the existing PaymentButton → Razorpay → server verification.
+ * Buying opens the checkout page (/student/checkout/:itemId).
  */
 export function CourseSellingPage() {
     const { user } = useAuth();
@@ -72,7 +73,7 @@ export function CourseSellingPage() {
     const switchTab = (t: Tab) => { setTab(t); writeLocation(open, t); };
 
     // "Request access" (admin approval, no payment) under every buy button.
-    const requestControl = (type: "COURSE" | "BUNDLE" | "ALL_IN_ONE", id: string, name: string, courseIds?: string[]) =>
+    const requestControl = (type: "COURSE" | "BUNDLE", id: string, name: string, courseIds?: string[]) =>
         isStudent ? <AccessRequestControl type={type} id={id} name={name} courseIds={courseIds} /> : null;
 
     const byId = useMemo(() => new Map((catalog?.courses ?? []).map(c => [c.id, c])), [catalog]);
@@ -83,7 +84,7 @@ export function CourseSellingPage() {
     const openCourse = (c: CatalogCourse) => show({ type: "course", id: c.id });
 
     const tabs: { key: Tab; label: string; icon: typeof BookOpen; count?: number }[] = [
-        { key: "bundles", label: "Bundles", icon: Package, count: catalog ? catalog.bundles.length + (catalog.allAccess.price > 0 && catalog.courses.length ? 1 : 0) : undefined },
+        { key: "bundles", label: "Bundles", icon: Package, count: catalog?.bundles.length },
         { key: "courses", label: "All courses", icon: BookOpen, count: catalog?.courses.length },
         ...(isStudent ? [{ key: "mine" as Tab, label: "My courses", icon: GraduationCap, count: access.ready ? myCourses.length : undefined }] : []),
     ];
@@ -96,45 +97,44 @@ export function CourseSellingPage() {
             <div className="min-h-screen bg-gray-50 dark:bg-gray-950 overflow-x-clip">
                 <SellingNavbar />
 
-                {/* Header */}
-                <header className="relative overflow-hidden bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 text-white">
-                    <div className="hero-blob absolute -top-32 -right-24 w-[520px] h-[520px] rounded-full bg-blue-600/20 blur-3xl pointer-events-none" aria-hidden="true" />
-                    <div className="hero-blob hero-blob--slow absolute -bottom-40 -left-24 w-[420px] h-[420px] rounded-full bg-indigo-600/20 blur-3xl pointer-events-none" aria-hidden="true" />
-                    <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-24 sm:pt-16 sm:pb-28">
-                        <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-300">Freshkite learning paths</p>
-                        <h1 className="mt-3 text-3xl sm:text-5xl font-black tracking-tight leading-[1.08] max-w-3xl">
-                            {mounted && access.fullAccess ? "You have full access to every course" : "Build Skills. Unlock Your Potential."}
-                        </h1>
-                        <p className="mt-4 text-blue-100/80 text-base sm:text-lg max-w-2xl">
-                            {mounted && access.fullAccess
-                                ? "Everything below is already unlocked for you — open any course to start learning."
-                                : "Choose a learning path, master practical skills and move closer to your career goals."}
-                        </p>
-                        {!(mounted && access.fullAccess) && (
-                            <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-blue-100/85">
-                                {["Structured paths, in a recommended order", "See the full curriculum before you buy", "Coupons applied at checkout"].map(t => (
-                                    <li key={t} className="inline-flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-300" aria-hidden="true" />{t}</li>
-                                ))}
-                            </ul>
-                        )}
-                        <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
-                            {mounted && access.hasAnyAccess && (
-                                <Link href="/student" className="inline-flex items-center gap-2 bg-white text-blue-700 hover:bg-blue-50 font-black px-6 py-3 rounded-xl text-sm shadow-xl shadow-blue-950/30">
-                                    <PlayCircle className="w-4 h-4" aria-hidden="true" /> Continue learning
-                                </Link>
-                            )}
+                {/* Header: deliberately short, so the plans are visible without scrolling */}
+                <header className="bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 text-white">
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-7 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                        <div>
+                            <h1 className="text-xl sm:text-2xl font-black tracking-tight">
+                                {mounted && access.fullAccess ? "You have full access to every course" : "Build Skills. Unlock Your Potential."}
+                            </h1>
+                            <p className="mt-1 text-sm text-blue-100/80">
+                                {mounted && access.fullAccess
+                                    ? "Open any course below to start learning."
+                                    : "Choose a plan, a learning path or a single course."}
+                            </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 shrink-0">
                             {isStudent && (
                                 <Link href="/student/access-requests" className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-200 hover:text-white">
                                     <KeyRound className="w-4 h-4" aria-hidden="true" /> Your access requests
+                                </Link>
+                            )}
+                            {mounted && access.hasAnyAccess && (
+                                <Link href="/student" className="inline-flex items-center gap-2 bg-white text-blue-700 hover:bg-blue-50 font-bold px-4 py-2 rounded-xl text-sm">
+                                    <PlayCircle className="w-4 h-4" aria-hidden="true" /> Continue learning
                                 </Link>
                             )}
                         </div>
                     </div>
                 </header>
 
-                <main className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-12 pb-20">
+                <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-20">
+                    {/* Master Subscription: the first purchase option */}
+                    {tab !== "mine" && catalog && catalog.allAccess.price > 0 && catalog.courses.length > 0 && !access.fullAccess && (
+                        <div className="mb-8">
+                            <MasterPlanCard catalog={catalog} />
+                        </div>
+                    )}
+
                     {/* Tabs */}
-                    <div role="tablist" aria-label="Store sections" className="inline-flex max-w-full overflow-x-auto scrollbar-hide gap-1 p-1.5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-xl shadow-gray-900/5 mb-8">
+                    <div role="tablist" aria-label="Store sections" className="inline-flex max-w-full overflow-x-auto scrollbar-hide gap-1 p-1.5 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-sm mb-6">
                         {tabs.map(t => {
                             const on = t.key === tab;
                             return (
@@ -188,16 +188,6 @@ export function CourseSellingPage() {
                                         description="Check back soon or explore individual courses."
                                         action={<button type="button" onClick={() => switchTab("courses")} className="px-4 py-2 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-semibold">Browse all courses</button>}
                                     />
-                                )}
-                                {catalog && catalog.allAccess.price > 0 && catalog.courses.length > 0 && !access.fullAccess && (
-                                    <div className="mt-10">
-                                        <p className="text-sm font-bold text-gray-900 dark:text-white mb-3">Want everything?</p>
-                                        <AllAccessCard
-                                            price={catalog.allAccess.price}
-                                            courseCount={catalog.allAccess.courseCount}
-                                            secondary={requestControl("ALL_IN_ONE", "ALL_IN_ONE", "Master Subscription")}
-                                        />
-                                    </div>
                                 )}
                             </div>
 

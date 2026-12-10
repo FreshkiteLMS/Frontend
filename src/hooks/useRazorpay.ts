@@ -50,12 +50,13 @@ interface RazorpayOptions {
 export const useRazorpay = () => {
     const [isLoaded, setIsLoaded] = useState(false);
 
+    /** Resolves false when Razorpay couldn't be loaded, so nothing opened. */
     const displayRazorpay = async (options: RazorpayOptions, onFailed?: (description: string) => void) => {
         const res = await loadRazorpayScript();
 
         if (!res) {
             toast.error('Payment service failed to load. Please check your connection and try again.');
-            return;
+            return false;
         }
 
         setIsLoaded(true);
@@ -79,6 +80,7 @@ export const useRazorpay = () => {
         });
 
         rzp.open();
+        return true;
     };
 
     return { displayRazorpay, isLoaded };

@@ -20,7 +20,7 @@ vi.mock('@/services/api/account.api', () => ({
 }));
 vi.mock('@/services/api/catalog.api', () => ({ catalogService: { getCatalog, getCourse, getBundle: vi.fn() } }));
 vi.mock('@/components/payment/PaymentButton', () => ({
-    default: ({ label, courseId }: { label?: string; courseId: string }) => <button type="button" data-item={courseId}>{label ?? 'Buy Now'}</button>,
+    default: ({ label, itemId }: { label?: string; itemId: string }) => <button type="button" data-item={itemId}>{label ?? 'Buy Now'}</button>,
 }));
 vi.mock('@/components/layout/selling-navbar', () => ({ SellingNavbar: () => null }));
 vi.mock('@/services/api/enrollment-management.api', async (importOriginal) => ({
@@ -189,6 +189,19 @@ describe('CourseSellingPage (student store)', () => {
         expect(window.location.search).toBe('');
     });
 
+    test('puts the Master Subscription first, without its price, with both ways in', async () => {
+        signIn();
+        getMyAccess.mockResolvedValue(access({}));
+        const { container } = render(<CourseSellingPage />);
+        const card = await screen.findByRole('article', { name: 'All-in-One Master Subscription' });
+        expect(card.compareDocumentPosition(screen.getByRole('tablist')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(container.textContent).not.toContain('60,000');
+        expect((await within(card).findByRole('link', { name: /Get Full Access/ })).getAttribute('href')).toBe('/student/checkout/master-subscription');
+        // Requesting opens the approval request, not the checkout.
+        fireEvent.click(await within(card).findByRole('button', { name: /Request for Full Access/ }));
+        expect(await screen.findByRole('dialog', { name: 'Request access' })).toBeTruthy();
+    });
+
     test('lists every published course from the catalog', async () => {
         signIn();
         getMyAccess.mockResolvedValue(access({}));
@@ -208,7 +221,8 @@ describe('CourseSellingPage (student store)', () => {
         await waitFor(() => expect(screen.getAllByRole('link', { name: /Go to course/ }).length).toBe(3));
         expect(screen.queryByRole('button', { name: 'Enroll now' })).toBeNull();
         fireEvent.click(screen.getByRole('tab', { name: /Bundles/ }));
-        expect(screen.queryByRole('button', { name: /Get full access/ })).toBeNull();
+        expect(screen.queryByRole('link', { name: /Get Full Access/i })).toBeNull();
+        expect(screen.queryByRole('button', { name: /Request for Full Access/ })).toBeNull();
         expect(screen.getByRole('link', { name: /Enrolled · Continue learning/ }).getAttribute('href')).toBe('/student/learning?bundle=bundle-web');
         expect(screen.queryByRole('button', { name: /Request Admin Approval/ })).toBeNull();
     });
@@ -220,7 +234,7 @@ describe('CourseSellingPage (student store)', () => {
         fireEvent.click(await screen.findByRole('tab', { name: /Bundles/ }));
         expect(await screen.findByText(/Enrolled · Continue learning/)).toBeTruthy();
         expect(screen.queryByRole('button', { name: 'Buy bundle' })).toBeNull();
-        expect(screen.getByRole('button', { name: /Get full access/ })).toBeTruthy(); // still offered the upgrade
+        expect(screen.getByRole('link', { name: /Get Full Access/ })).toBeTruthy(); // still offered the upgrade
 
         cleanup();
         __resetCatalogStore();
