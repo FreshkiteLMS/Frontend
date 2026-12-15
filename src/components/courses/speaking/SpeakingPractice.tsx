@@ -28,6 +28,16 @@ function writeConsent(version: string) {
     try { localStorage.setItem(CONSENT_STORAGE_KEY(version), '1'); } catch { /* storage unavailable */ }
 }
 
+/** When the next automatic try is due, in words. */
+export function retryLabel(nextRetryAt: string | null | undefined, now = Date.now()): string {
+    const at = nextRetryAt ? new Date(nextRetryAt).getTime() : NaN;
+    if (isNaN(at)) return 'Retrying shortly.';
+    const secs = Math.round((at - now) / 1000);
+    if (secs <= 5) return 'Retrying now.';
+    if (secs < 90) return `Next try in about ${secs} seconds.`;
+    return `Next try in about ${Math.round(secs / 60)} minutes.`;
+}
+
 /** Live processing state for an attempt, with a step indicator. */
 export function ProcessingCard({ attempt, onRetry, retrying }: { attempt: SpeakingAttempt; onRetry: () => void; retrying: boolean }) {
     if (attempt.status === 'FAILED') {
@@ -63,7 +73,11 @@ export function ProcessingCard({ attempt, onRetry, retrying }: { attempt: Speaki
                     </li>
                 ))}
             </ol>
-            <p className="mt-3 text-xs text-sky-800/80 dark:text-sky-200/80">This usually takes under a minute. You can leave this page — the result will be here when you come back.</p>
+            <p className="mt-3 text-xs text-sky-800/80 dark:text-sky-200/80">
+                {attempt.error?.willRetry
+                    ? `${retryLabel(attempt.nextRetryAt)} Your answer is saved — you can leave this page and the result will be here when you come back.`
+                    : 'This usually takes under a minute. You can leave this page — the result will be here when you come back.'}
+            </p>
         </div>
     );
 }

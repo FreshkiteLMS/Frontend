@@ -17,7 +17,7 @@ vi.mock('react-hot-toast', () => ({ default: toast }));
 
 import { AudioRecorder } from '../AudioRecorder';
 import { AssessmentReport } from '../AssessmentReport';
-import { SpeakingPractice } from '../SpeakingPractice';
+import { ProcessingCard, SpeakingPractice, retryLabel } from '../SpeakingPractice';
 
 // ── Browser media fakes ─────────────────────────────────────────────────────
 class FakeRecorder {
@@ -370,5 +370,23 @@ describe('speaking helpers', () => {
     test('picks a recordable format the server accepts', () => {
         expect(pickRecordingMimeType(t => t === 'audio/mp4')).toBe('audio/mp4');
         expect(pickRecordingMimeType(() => false)).toBeNull();
+    });
+});
+
+describe('processing card while an automatic retry is pending', () => {
+    test('says when the next try is due instead of "under a minute"', () => {
+        const next = new Date(Date.now() + 60_000).toISOString();
+        render(<ProcessingCard attempt={attempt({ status: 'EVALUATING', processing: true, overallScore: null, completedAt: null, nextRetryAt: next, error: { code: 'AI_UPSTREAM_ERROR', message: 'The AI evaluator returned an error. We will retry automatically.', stage: null, willRetry: true, canRetry: false } })} onRetry={() => {}} retrying={false} />);
+        expect(screen.getByText(/We will retry automatically/)).toBeTruthy();
+        expect(screen.getByText(/Next try in about \d+ seconds/)).toBeTruthy();
+        expect(screen.queryByText(/usually takes under a minute/)).toBeNull();
+    });
+
+    test('formats the retry time', () => {
+        const now = Date.parse('2026-12-15T00:00:00Z');
+        expect(retryLabel(null, now)).toBe('Retrying shortly.');
+        expect(retryLabel('2026-12-15T00:00:03Z', now)).toBe('Retrying now.');
+        expect(retryLabel('2026-12-15T00:00:30Z', now)).toBe('Next try in about 30 seconds.');
+        expect(retryLabel('2026-12-15T00:04:00Z', now)).toBe('Next try in about 4 minutes.');
     });
 });
