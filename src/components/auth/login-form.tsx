@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/use-auth';
 import Link from 'next/link';
 import { GoogleLogin } from '@react-oauth/google';
 import { nextParamFromLocation } from '@/lib/safe-redirect';
+import { studentService } from '@/services/api/student.api';
 
 const perks = [
     'Access 7+ structured learning tracks',
@@ -13,6 +14,26 @@ const perks = [
     'Track your progress with analytics',
     'Placement support until you land the job',
 ];
+
+/**
+ * Where to go after signing in. A `next` target wins; admins and mentors go to
+ * their dashboards. Students land on the courses page (which links to their
+ * dashboard), except Master Subscription holders, who go straight to the dashboard.
+ */
+async function redirectAfterLogin(role: string | undefined) {
+    const next = nextParamFromLocation();
+    if (next) { window.location.href = next; return; }
+    if (role === 'admin') { window.location.href = '/admin'; return; }
+    if (role === 'mentor') { window.location.href = '/mentor'; return; }
+    let path = '/student/courses';
+    try {
+        const access = await studentService.getMyAccess();
+        if (access?.fullAccess) path = '/student';
+    } catch {
+        // Access unknown: the courses page is the safe default.
+    }
+    window.location.href = path;
+}
 
 export function LoginForm() {
     const [username, setUsername] = useState('');
@@ -35,17 +56,7 @@ export function LoginForm() {
                 setError(result.error || 'Login failed');
                 setLoading(false);
             } else {
-                const next = nextParamFromLocation();
-                if (next) {
-                    window.location.href = next;
-                } else if (result.user?.role === 'admin') {
-                    window.location.href = '/admin';
-                } else if (result.user?.role === 'mentor') {
-                    window.location.href = '/mentor';
-                } else {
-                    const redirectPath = result.user?.hasPurchasedCourses ? '/student' : '/student/courses';
-                    setTimeout(() => { window.location.href = redirectPath; }, 100);
-                }
+                await redirectAfterLogin(result.user?.role);
             }
         } catch (err) {
             setError(err instanceof Error ? err.message : 'An error occurred');
@@ -62,17 +73,7 @@ export function LoginForm() {
                 setError(result.error || 'Google Login failed');
                 setLoading(false);
             } else {
-                const next = nextParamFromLocation();
-                if (next) {
-                    window.location.href = next;
-                } else if (result.user?.role === 'admin') {
-                    window.location.href = '/admin';
-                } else if (result.user?.role === 'mentor') {
-                    window.location.href = '/mentor';
-                } else {
-                    const redirectPath = result.user?.hasPurchasedCourses ? '/student' : '/student/courses';
-                    setTimeout(() => { window.location.href = redirectPath; }, 100);
-                }
+                await redirectAfterLogin(result.user?.role);
             }
         } catch (err) {
             setError('Google Login failed');

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { MotionConfig } from "framer-motion";
-import { BookOpen, GraduationCap, KeyRound, Package, PlayCircle } from "lucide-react";
+import { BookOpen, GraduationCap, KeyRound, LayoutDashboard, Package } from "lucide-react";
 import { SellingNavbar } from "@/components/layout/selling-navbar";
 import { HomeFooter } from "@/components/home/HomeFooter";
 import { bundleCourses } from "@/components/home/BundleShowcase";
@@ -118,7 +118,7 @@ export function CourseSellingPage() {
                             )}
                             {mounted && access.hasAnyAccess && (
                                 <Link href="/student" className="inline-flex items-center gap-2 bg-white text-blue-700 hover:bg-blue-50 font-bold px-4 py-2 rounded-xl text-sm">
-                                    <PlayCircle className="w-4 h-4" aria-hidden="true" /> Continue learning
+                                    <LayoutDashboard className="w-4 h-4" aria-hidden="true" /> Go to dashboard
                                 </Link>
                             )}
                         </div>
