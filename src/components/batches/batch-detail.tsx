@@ -27,6 +27,7 @@ import { BatchMembers } from './batch-members';
 import { BatchJoining } from './batch-joining';
 import { BatchCourses } from './batch-courses';
 import { BatchMentors } from './batch-mentors';
+import { DeleteBatchDialog } from './delete-batch';
 import { BatchAnnouncements, BatchHistory } from './batch-communication';
 import { useStaffAccess } from '@/hooks/use-staff-access';
 import { batchAdminService } from '@/services/api/batch-admin.api';
@@ -371,6 +372,7 @@ function SettingsTab({ o, onSaved }: { o: BatchOverview; onSaved: () => void }) 
     const access = useStaffAccess();
     const canEdit = access.can('batches.edit');
     const canArchive = access.can('batches.archive');
+    const canDelete = access.isSuperAdmin || access.fullAdmin;
     const archived = o.batch.status === 'archived';
     const [name, setName] = useState(o.batch.name);
     const [description, setDescription] = useState(o.batch.description);
@@ -380,8 +382,9 @@ function SettingsTab({ o, onSaved }: { o: BatchOverview; onSaved: () => void }) 
     const [caps, setCaps] = useState<Capabilities>(o.capabilities);
     const [archivedAccess, setArchivedAccess] = useState<'keep' | 'revoke'>(o.batch.archivedAccess ?? 'keep');
     const [saving, setSaving] = useState(false);
-    const [confirm, setConfirm] = useState<'delete' | 'archive' | 'restore' | null>(null);
+    const [confirm, setConfirm] = useState<'archive' | 'restore' | null>(null);
     const [busy, setBusy] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const scheduled = o.meetings?.scheduled ?? 0;
 
     const save = async () => {
@@ -410,12 +413,6 @@ function SettingsTab({ o, onSaved }: { o: BatchOverview; onSaved: () => void }) 
     const act = async () => {
         setBusy(true);
         try {
-            if (confirm === 'delete') {
-                await batchService.delete(o.batch.id);
-                toast.success('Batch deleted');
-                router.push('/admin/batches');
-                return;
-            }
             if (confirm === 'archive') await batchAdminService.archive(o.batch.id);
             if (confirm === 'restore') await batchAdminService.restore(o.batch.id);
             toast.success(confirm === 'archive' ? 'Batch archived' : 'Batch restored');
@@ -459,7 +456,6 @@ function SettingsTab({ o, onSaved }: { o: BatchOverview; onSaved: () => void }) 
                         {archived
                             ? <button type="button" className={btnSecondary} onClick={() => setConfirm('restore')}>Restore batch</button>
                             : <button type="button" className={btnSecondary} onClick={() => setConfirm('archive')}>Archive batch</button>}
-                        <button type="button" onClick={() => setConfirm('delete')} className={`${btnSecondary} text-red-600 dark:text-red-400`}><Trash2 className="h-4 w-4" aria-hidden="true" /> Delete batch</button>
                     </div>
                 </Panel>
             )}
@@ -468,14 +464,18 @@ function SettingsTab({ o, onSaved }: { o: BatchOverview; onSaved: () => void }) 
                     <button type="button" onClick={save} disabled={saving} className={btnPrimary}>{saving ? 'Saving…' : 'Save settings'}</button>
                 </div>
             )}
+            {canDelete && (
+                <Panel title="Delete batch" subtitle="Permanently removes the batch, its memberships, its own chat groups and meetings, and the course access it gave. Archive it instead to keep its groups and messages.">
+                    <button type="button" onClick={() => setDeleting(true)} className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-700"><Trash2 className="h-4 w-4" aria-hidden="true" /> Delete batch</button>
+                </Panel>
+            )}
+            {deleting && <DeleteBatchDialog batch={o.batch} onClose={gone => { if (gone) router.push('/admin/batches'); else setDeleting(false); }} />}
             <ConfirmDialog open={!!confirm} busy={busy}
-                title={confirm === 'delete' ? 'Delete this batch?' : confirm === 'archive' ? 'Archive this batch?' : 'Restore this batch?'}
-                message={confirm === 'delete'
-                    ? <>Delete <strong>{o.batch.name}</strong>? Members lose the course access this batch gave. Their learning history, messages, membership history and other batches are kept. Archiving is usually the better choice.</>
-                    : confirm === 'archive'
+                title={confirm === 'archive' ? 'Archive this batch?' : 'Restore this batch?'}
+                message={confirm === 'archive'
                         ? <>The invitation link stops working and nobody can join. {archivedAccess === 'revoke' ? 'Batch courses close for members while archived.' : 'Members keep the batch courses.'} Save first if you changed the setting above.</>
                         : <>The batch accepts members again. Create a new invitation link in the Joining tab if needed.</>}
-                confirmLabel={confirm === 'delete' ? 'Delete batch' : confirm === 'archive' ? 'Archive' : 'Restore'}
+                confirmLabel={confirm === 'archive' ? 'Archive' : 'Restore'}
                 tone={confirm === 'restore' ? 'primary' : 'danger'}
                 onConfirm={act} onCancel={() => setConfirm(null)} />
         </div>

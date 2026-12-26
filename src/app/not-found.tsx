@@ -1,4 +1,7 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
+
+export const metadata: Metadata = { title: 'Page not found | Freshkite', robots: { index: false } };
 
 /** Unknown URLs: a page that explains and gives a way back, inside the app shell. */
 export default function NotFound() {
@@ -15,10 +18,10 @@ export default function NotFound() {
                         Go home
                     </Link>
                     <Link
-                        href="/chat"
+                        href="/catalog"
                         className="px-4 py-2 rounded-lg border border-gray-200 dark:border-gray-700 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800"
                     >
-                        Open chat
+                        Browse courses
                     </Link>
                 </div>
             </div>

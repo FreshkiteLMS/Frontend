@@ -8,12 +8,12 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { adminInsightsService } from '@/services/api/admin-insights.api';
-import { batchService } from '@/services/api/batch.api';
 import { courseService } from '@/services/api/course.api';
 import { apiErrorMessage } from '@/services/api/structured-course.api';
 import type { BatchListRow, CourseListRow } from '@/types/admin-insights';
 import type { DashboardStats } from '@/types/common';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { DeleteBatchDialog, UnfinishedDeletions } from '@/components/batches/delete-batch';
 import { StudentDirectory } from '@/components/admin/students/student-directory';
 import { useDebouncedValue } from '@/components/courses/structured-questions/useDebouncedValue';
 import {
@@ -271,19 +271,8 @@ function BatchesPanel() {
     }, [dq]);
     const [sort, dir] = (f.sort || 'created:desc').split(':');
     const list = useAsync(() => adminInsightsService.batchList({ page, limit: 12, q: f.q, status: f.status, type: f.type, meetings: f.meetings, sort, dir }), `batches:${JSON.stringify(f)}:${page}`);
+    const [deletions, setDeletions] = useState(0); // refetches the unfinished list
     const [toDelete, setToDelete] = useState<BatchListRow | null>(null);
-    const [deleting, setDeleting] = useState(false);
-
-    const remove = async () => {
-        if (!toDelete) return;
-        setDeleting(true);
-        try {
-            await batchService.delete(toDelete.id);
-            toast.success('Batch deleted');
-            setToDelete(null);
-            list.reload();
-        } catch (err) { toast.error(apiErrorMessage(err, 'The batch was not deleted')); } finally { setDeleting(false); }
-    };
 
     return (
         <div>
@@ -311,6 +300,8 @@ function BatchesPanel() {
                     </select>
                 </div>
             </div>
+
+            <UnfinishedDeletions key={deletions} onChange={list.reload} />
 
             {list.error ? <ErrorState error={list.error} onRetry={list.reload} /> : !list.data ? <SkeletonBlock rows={4} /> : list.data.data.length === 0 ? (
                 <Empty icon={<Layers className="h-10 w-10" />} title={f.q || f.status || f.type || f.meetings ? 'No batches match these filters' : 'No batches yet'}>
@@ -356,8 +347,7 @@ function BatchesPanel() {
                     <Pager meta={list.data.meta} onPage={p => set({ page: p })} />
                 </>
             )}
-            <ConfirmDialog open={!!toDelete} title="Delete this batch?" busy={deleting} confirmLabel="Delete batch" onConfirm={remove} onCancel={() => setToDelete(null)}
-                message={<>Delete <strong>{toDelete?.name}</strong>? Students lose batch-based course access. Learning history, messages and other batches are not deleted.</>} />
+            {toDelete && <DeleteBatchDialog batch={toDelete} onClose={gone => { setToDelete(null); if (gone) { list.reload(); setDeletions(n => n + 1); } }} />}
         </div>
     );
 }

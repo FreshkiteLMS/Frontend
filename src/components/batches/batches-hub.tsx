@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
-    Archive, BarChart3, BookOpen, Calendar, ChevronLeft, ChevronRight, Edit, Layers, Link2, MoreHorizontal, Plus, RotateCcw, Search,
+    Archive, BarChart3, BookOpen, Calendar, ChevronLeft, ChevronRight, Edit, Layers, Link2, MoreHorizontal, Plus, RotateCcw, Search, Trash2,
     TrendingUp, UserCheck, UserCog, Users, Video,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -14,6 +14,7 @@ import { apiErrorMessage } from '@/services/api/structured-course.api';
 import { useStaffAccess } from '@/hooks/use-staff-access';
 import type { BatchListRow } from '@/types/admin-insights';
 import { LIFECYCLE_LABEL, LIFECYCLE_TONE, type BatchLifecycle, type BatchSummary } from '@/types/batch-admin';
+import { DeleteBatchDialog, UnfinishedDeletions } from './delete-batch';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Breadcrumbs, ErrorState, Pill, btnSecondary, fmtDate, useAsync } from '@/components/admin/insights/ui';
 
@@ -37,6 +38,9 @@ export function BatchesHub() {
     const page = Math.max(1, Number(sp.get('page')) || 1);
     const [confirm, setConfirm] = useState<{ batch: BatchListRow; kind: 'archive' | 'restore' } | null>(null);
     const [busy, setBusy] = useState(false);
+    const [toDelete, setToDelete] = useState<BatchListRow | null>(null);
+    const [deletions, setDeletions] = useState(0); // refetches the unfinished list
+    const canDelete = access.isSuperAdmin || access.fullAdmin;
 
     useEffect(() => { const t = setTimeout(() => setDebounced(q.trim()), 300); return () => clearTimeout(t); }, [q]);
     useEffect(() => {
@@ -125,6 +129,8 @@ export function BatchesHub() {
                 })}
             </div>
 
+            {canDelete && <UnfinishedDeletions key={deletions} onChange={list.reload} />}
+
             {list.error ? <ErrorState error={list.error} onRetry={list.reload} /> : list.loading && !list.data ? (
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
                     {[...Array(4)].map((_, i) => <div key={i} className="h-64 animate-pulse rounded-2xl border border-gray-100 bg-white dark:border-gray-700 dark:bg-gray-800/60" />)}
@@ -137,7 +143,7 @@ export function BatchesHub() {
                 </div>
             ) : (
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                    {rows.map(b => <BatchCard key={b.id} batch={b} onArchive={kind => setConfirm({ batch: b, kind })} />)}
+                    {rows.map(b => <BatchCard key={b.id} batch={b} onArchive={kind => setConfirm({ batch: b, kind })} onDelete={canDelete ? () => setToDelete(b) : undefined} />)}
                 </div>
             )}
 
@@ -151,6 +157,7 @@ export function BatchesHub() {
                 </div>
             )}
 
+            {toDelete && <DeleteBatchDialog batch={toDelete} onClose={gone => { setToDelete(null); if (gone) { list.reload(); setDeletions(n => n + 1); } }} />}
             <ConfirmDialog open={!!confirm} busy={busy} tone={confirm?.kind === 'archive' ? 'danger' : 'primary'}
                 title={confirm?.kind === 'archive' ? `Archive ${confirm?.batch.name}?` : `Restore ${confirm?.batch.name}?`}
                 message={confirm?.kind === 'archive'
@@ -161,7 +168,7 @@ export function BatchesHub() {
     );
 }
 
-function BatchCard({ batch, onArchive }: { batch: BatchListRow; onArchive: (kind: 'archive' | 'restore') => void }) {
+function BatchCard({ batch, onArchive, onDelete }: { batch: BatchListRow; onArchive: (kind: 'archive' | 'restore') => void; onDelete?: () => void }) {
     const router = useRouter();
     const access = useStaffAccess();
     const lc = (batch.lifecycle ?? (batch.status === 'archived' ? 'archived' : 'active')) as BatchLifecycle;
@@ -189,7 +196,7 @@ function BatchCard({ batch, onArchive }: { batch: BatchListRow; onArchive: (kind
                         </div>
                         <p className="line-clamp-1 text-sm text-gray-500 dark:text-gray-400">{batch.description || <span className="font-mono text-xs">{batch.batch_number}</span>}</p>
                     </button>
-                    <CardMenu batch={batch} lifecycle={lc} onArchive={onArchive} />
+                    <CardMenu batch={batch} lifecycle={lc} onArchive={onArchive} onDelete={onDelete} />
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
@@ -256,17 +263,18 @@ function StatTile({ icon, value, label }: { icon: React.ReactNode; value: React.
     );
 }
 
-function CardMenu({ batch, lifecycle, onArchive }: { batch: BatchListRow; lifecycle: BatchLifecycle; onArchive: (kind: 'archive' | 'restore') => void }) {
+function CardMenu({ batch, lifecycle, onArchive, onDelete }: { batch: BatchListRow; lifecycle: BatchLifecycle; onArchive: (kind: 'archive' | 'restore') => void; onDelete?: () => void }) {
     const access = useStaffAccess();
     const [open, setOpen] = useState(false);
     const link = (tab: string) => `/admin/batches/${batch.id}?tab=${tab}`;
-    const items: Array<{ href?: string; label: string; icon: typeof Users; onClick?: () => void; show: boolean }> = [
+    const items: Array<{ href?: string; label: string; icon: typeof Users; onClick?: () => void; show: boolean; danger?: boolean }> = [
         { href: link('settings'), label: 'Edit', icon: Edit, show: access.can('batches.edit') },
         { href: link('members'), label: 'Manage students', icon: Users, show: access.can('students.view') },
         { href: link('courses'), label: 'Manage courses', icon: BookOpen, show: access.can('batches.view') },
         { href: link('mentors'), label: 'Manage mentors', icon: UserCog, show: access.can('batches.view') },
         { href: link('joining'), label: 'Invitation link', icon: Link2, show: access.can('batches.invitations') },
         { label: lifecycle === 'archived' ? 'Restore' : 'Archive', icon: lifecycle === 'archived' ? RotateCcw : Archive, onClick: () => onArchive(lifecycle === 'archived' ? 'restore' : 'archive'), show: access.can('batches.archive') },
+        { label: 'Delete batch', icon: Trash2, onClick: onDelete, show: !!onDelete, danger: true },
     ].filter(i => i.show);
     if (!items.length) return null;
     return (
@@ -281,10 +289,10 @@ function CardMenu({ batch, lifecycle, onArchive }: { batch: BatchListRow; lifecy
                     <div role="menu" className="absolute right-0 z-20 mt-1 w-52 rounded-xl border border-gray-100 bg-white py-1 shadow-xl dark:border-gray-700 dark:bg-gray-800">
                         {items.map(i => {
                             const Icon = i.icon;
-                            const cls = 'flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700/50';
+                            const cls = `flex w-full items-center gap-2 px-3 py-2 text-left text-sm ${i.danger ? 'text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20' : 'text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700/50'}`;
                             return i.href
                                 ? <Link key={i.label} role="menuitem" href={i.href} className={cls}><Icon className="h-4 w-4 text-gray-400" aria-hidden="true" />{i.label}</Link>
-                                : <button key={i.label} role="menuitem" type="button" className={cls} onClick={() => { setOpen(false); i.onClick?.(); }}><Icon className="h-4 w-4 text-gray-400" aria-hidden="true" />{i.label}</button>;
+                                : <button key={i.label} role="menuitem" type="button" className={cls} onClick={() => { setOpen(false); i.onClick?.(); }}><Icon className={`h-4 w-4 ${i.danger ? '' : 'text-gray-400'}`} aria-hidden="true" />{i.label}</button>;
                         })}
                     </div>
                 </>

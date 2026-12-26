@@ -57,16 +57,6 @@ export const batchService = {
             throw error;
         }
     },
-    delete: async (id: string): Promise<boolean> => {
-        try {
-            const response = await api.delete(`/batches/${id}`);
-            return response.data.success;
-        } catch (error: any) {
-            console.error('Error deleting batch:', error);
-            throw error;
-        }
-    },
-
     getById: async (id: string): Promise<Batch> => {
         const response = await api.get(`/batches/${id}`);
         if (response.data.success) return response.data.data;

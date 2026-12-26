@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
 /* Configure dark mode to use class-based selector */
-@custom-variant dark (&:where(.dark, .dark *));
+/* `.force-light` (the public website) keeps its own colours in either theme. */
+@custom-variant dark (&:where(.dark, .dark *):not(:where(.force-light, .force-light *)));
 
 @theme {
   --color-background: var(--background);
@@ -108,6 +109,20 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+}
+
+/* Public website (SiteShell): Inter on the website's off-white. */
+.site {
+  background: #F8FAFC;
+  color: #0F172A;
+  color-scheme: light;
+  font-family: var(--font-inter), system-ui, sans-serif;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.site) {
+    scroll-behavior: smooth;
+  }
 }
 
 @utility scrollbar-hide {
@@ -388,3 +403,7 @@ body {
   from { transform: translateX(-100%); }
   to { transform: translateX(0); }
 }
+
+/* Homepage hero showcase: the progress bar is also the slide timer. */
+@keyframes showcaseFill { from { width: 0; } to { width: 100%; } }
+.showcase-fill { animation: showcaseFill 4s linear forwards; }

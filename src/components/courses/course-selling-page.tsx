@@ -5,8 +5,8 @@ import Link from "next/link";
 import { MotionConfig } from "framer-motion";
 import { BookOpen, GraduationCap, KeyRound, LayoutDashboard, Package } from "lucide-react";
 import { SellingNavbar } from "@/components/layout/selling-navbar";
-import { HomeFooter } from "@/components/home/HomeFooter";
-import { bundleCourses } from "@/components/home/BundleShowcase";
+import { SiteFooter } from "@/components/marketing/SiteFooter";
+import { bundleCourses } from "@/lib/catalog";
 import { CourseExplorer } from "@/components/catalog/course-explorer";
 import { BundleCardSkeleton, CatalogBundleCard } from "@/components/catalog/bundle-card";
 import { MasterPlanCard } from "@/components/catalog/master-plan-card";
@@ -202,7 +202,7 @@ export function CourseSellingPage() {
                     )}
                 </main>
 
-                <HomeFooter categories={catalog?.categories} />
+                <SiteFooter />
 
                 <Modal
                     open={!!open}

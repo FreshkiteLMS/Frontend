@@ -2,39 +2,8 @@
 
 import Image from "next/image";
 import { TrendingUp, Building2, Quote } from "lucide-react";
-import manikandanImg from "../../assets/manikandan.jpg";
-import nishokImg from "../../assets/nishok.jpg";
-import dhilipanImg from "../../assets/dhilipan_pro.png";
-
-const stories = [
-    {
-        name: "Manikandan",
-        company: "Netgear",
-        lpa: "20 LPA",
-        image: manikandanImg,
-        featured: false,
-        quote: "FreshKite's mentorship was the key. Securing a 20 LPA offer at Netgear felt like a dream come true for my career.",
-        role: "Software Engineer",
-    },
-    {
-        name: "Nishok",
-        company: "Qualcomm",
-        lpa: "57 LPA",
-        image: nishokImg,
-        featured: true,
-        quote: "The structured roadmap at FreshKite helped me master architecture. Cracking a massive 57 LPA offer at Qualcomm is an unbelievable result!",
-        role: "Software Engineer",
-    },
-    {
-        name: "Dhilipan",
-        company: "Avasoft",
-        lpa: "13 LPA",
-        image: dhilipanImg,
-        featured: false,
-        quote: "The hands-on projects and elite mentorship at FreshKite transformed my technical thinking completely.",
-        role: "Software Developer",
-    },
-];
+import { STORIES } from '@/lib/marketing/stories';
+import { PLACEMENT_COMPANIES } from '@/lib/marketing/content';
 
 export function SuccessStories() {
     return (
@@ -58,8 +27,8 @@ export function SuccessStories() {
                 <div className="grid grid-cols-3 gap-4 mb-16 p-6 bg-gray-50 dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800">
                     {[
                         { value: '57 LPA', label: 'Highest Package' },
-                        { value: '20+ LPA', label: 'Average Package' },
-                        { value: '100+', label: 'Engineers Placed' },
+                        { value: 'Qualcomm', label: 'Top MNC' },
+                        { value: String(PLACEMENT_COMPANIES.length), label: 'Hiring Companies' },
                     ].map((stat) => (
                         <div key={stat.label} className="text-center">
                             <p className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white">{stat.value}</p>
@@ -70,7 +39,7 @@ export function SuccessStories() {
 
                 {/* Story cards */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    {stories.map((s) => (
+                    {STORIES.map((s) => (
                         <div
                             key={s.name}
                             className={`relative flex flex-col p-7 rounded-2xl border transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg ${

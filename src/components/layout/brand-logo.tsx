@@ -1,7 +1,9 @@
 "use client";
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import logo from '@/assets/marketing/logo.jpg';
 import { useAuth } from '@/hooks/use-auth';
 
 /**
@@ -17,16 +19,16 @@ export function useBrandHomeHref(): string {
     return role === 'admin' ? '/admin' : role === 'mentor' ? '/mentor' : '/student';
 }
 
-/** The official Freshkite wordmark used in every app header. */
+/** The Freshkite logo used in every app header: the same mark and wordmark as the public site. */
 export function BrandLogo({ className = '' }: { className?: string }) {
     const href = useBrandHomeHref();
     return (
-        <Link href={href} className={`flex flex-col group shrink-0 ${className}`}>
-            <span className="text-xl font-black tracking-tight text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors leading-none">
-                fresh<span className="text-blue-600 dark:text-blue-400">kite</span>
+        <Link href={href} className={`flex items-center gap-2 group shrink-0 ${className}`}>
+            <span className="relative h-8 w-8 rounded-lg overflow-hidden shrink-0 border border-gray-200 dark:border-white/10">
+                <Image src={logo} alt="" fill sizes="32px" className="object-cover" />
             </span>
-            <span className="text-[9px] uppercase tracking-[0.2em] text-gray-400 dark:text-gray-500 font-semibold -mt-0.5">
-                Earn while you learn
+            <span className="text-xl font-bold tracking-tight text-gray-900 dark:text-white leading-none">
+                Fresh<span className="text-[#2563EB] dark:text-blue-400">kite</span>
             </span>
         </Link>
     );

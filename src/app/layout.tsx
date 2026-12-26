@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Space_Grotesk, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { SITE_URL } from "@/lib/seo";
 import { AuthProvider } from "@/contexts/auth/auth-context";
 import { RealtimeProvider } from "@/components/layout/realtime-provider";
 import { PreferencesSync } from "@/components/layout/preferences-sync";
@@ -19,9 +20,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'),
+  metadataBase: new URL(SITE_URL),
   title: "Freshkite LMS",
   description: "Freshkite Learning Management System",
+  applicationName: "Freshkite",
 };
 
 export default function RootLayout({
@@ -49,7 +51,7 @@ export default function RootLayout({
   `;
 
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

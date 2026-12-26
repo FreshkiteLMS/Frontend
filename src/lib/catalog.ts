@@ -1,4 +1,4 @@
-import type { CatalogCourse, CatalogUnit } from '@/types/catalog';
+import type { CatalogBundle, CatalogCourse, CatalogUnit } from '@/types/catalog';
 
 /** Whole rupees (products are priced in rupees). */
 export function formatINR(rupees: number, currency = 'INR'): string {
@@ -89,6 +89,11 @@ export const studentStoreHref = (target: { course?: string; bundle?: string }) =
             : '/student/courses';
 
 // ─── Bundle summaries (derived only from the bundle's real courses) ─────────
+
+/** Resolve a bundle's course UUIDs to catalog courses, keeping the bundle's order. */
+export function bundleCourses(bundle: Pick<CatalogBundle, 'courseIds'>, byId: Map<string, CatalogCourse>): CatalogCourse[] {
+    return bundle.courseIds.map(id => byId.get(id)).filter(c => !!c);
+}
 
 /** Skills a bundle covers: its courses' tags, most common first, de-duplicated case-insensitively. */
 export function bundleSkills(courses: Pick<CatalogCourse, 'tags'>[], limit = 6): string[] {

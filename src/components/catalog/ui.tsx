@@ -84,6 +84,21 @@ const KIND_STYLE: Record<CatalogKind, { icon: typeof Code2; from: string; to: st
 };
 export const kindLabel = (k: CatalogKind) => KIND_STYLE[k].label;
 
+/** Ref for a server-rendered image: catches a load failure that happened before React attached `onError`. */
+const failedBeforeMount = (onFail: () => void) => (img: HTMLImageElement | null) => {
+    if (img?.complete && img.getAttribute('src') && img.naturalWidth === 0) onFail();
+};
+
+/** An admin-provided image on any host; shows `fallback` when it cannot be loaded. */
+export function CoverImage({ src, className, lazy = true, fallback = null }: { src: string; className?: string; lazy?: boolean; fallback?: ReactNode }) {
+    const [failed, setFailed] = useState(false);
+    if (failed) return <>{fallback}</>;
+    return (
+        // eslint-disable-next-line @next/next/no-img-element -- admin-provided URLs on arbitrary hosts
+        <img ref={failedBeforeMount(() => setFailed(true))} src={src} alt="" loading={lazy ? 'lazy' : undefined} onError={() => setFailed(true)} className={className} />
+    );
+}
+
 /** Course cover: the admin's thumbnail, or a generated cover (never a broken image). */
 export function CourseCover({ src, kind, className = '', sizes = 'h-full' }: { src: string | null; title?: string; kind: CatalogKind; className?: string; sizes?: string }) {
     const [failed, setFailed] = useState(false);
@@ -93,6 +108,7 @@ export function CourseCover({ src, kind, className = '', sizes = 'h-full' }: { s
         return (
             // eslint-disable-next-line @next/next/no-img-element -- admin-provided URLs on arbitrary hosts
             <img
+                ref={failedBeforeMount(() => setFailed(true))}
                 src={src}
                 alt=""
                 loading="lazy"

@@ -10,7 +10,7 @@ import { CurriculumAccordion } from './curriculum-accordion';
 import { PurchaseAction } from './purchase-action';
 import { BundlePrice, bundleDetailsHref } from './bundle-card';
 import { courseDetailsHref } from './course-card';
-import { CourseCover, ErrorState, Pill, difficultyTone, kindLabel } from './ui';
+import { CourseCover, CoverImage, ErrorState, Pill, difficultyTone, kindLabel } from './ui';
 
 // ─── Data ───────────────────────────────────────────────────────────────────
 
@@ -336,8 +336,7 @@ export function BundleDetails({ bundle, variant = 'page', onOpenCourse, secondar
         <div className="min-w-0">
             {bundle.imageUrl && (
                 <div className="rounded-2xl overflow-hidden aspect-[21/9] mb-6 bg-gray-100 dark:bg-gray-800">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- admin-provided URLs on arbitrary hosts */}
-                    <img src={bundle.imageUrl} alt="" className="w-full h-full object-cover" />
+                    <CoverImage src={bundle.imageUrl} lazy={false} fallback={<div className="h-full bg-gradient-to-br from-indigo-600 to-blue-700" />} className="w-full h-full object-cover" />
                 </div>
             )}
             <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 px-2.5 py-1 rounded-full">

@@ -59,6 +59,8 @@ export interface CatalogStats {
     assignments: number;
     students: number;
     categories: number;
+    /** Anonymous totals, test accounts excluded. Absent when the API predates them. */
+    learners?: { registered: number; coursesCompleted: number };
 }
 
 export interface Catalog {

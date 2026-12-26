@@ -1,4 +1,5 @@
 import api from './axios';
+import type { BatchDeletion, BatchDeletionPlan } from '@/types/batch-deletion';
 import type {
     Announcement, AuditRow, BatchCourse, BatchMentor, Invitation, InvitationPreview, JoinRequestRow, JoinResult,
     MembersPage, MembershipEvent, MyBatch, Paged,
@@ -9,6 +10,14 @@ const b = (id: string) => `/batches/${encodeURIComponent(id)}`;
 
 /** Batch membership, invitations, requests, courses, mentors and announcements (staff). */
 export const batchAdminService = {
+    // Deletion (administrators)
+    deletionPlan: (batchId: string) => data<BatchDeletionPlan>(api.get(`${b(batchId)}/deletion-plan`)),
+    /** Starts or resumes the deletion. Resolves `running` when it needs longer; poll `deletion`. */
+    delete: (batchId: string) => data<BatchDeletion>(api.delete(b(batchId))),
+    deletion: (batchId: string) => data<BatchDeletion>(api.get(`${b(batchId)}/deletion`)),
+    /** Deletions still running, or stopped before all data was removed. */
+    unfinishedDeletions: () => data<BatchDeletion[]>(api.get('/batches/deletions')),
+
     // Members
     members: (batchId: string, q: { status?: string; q?: string; page?: number; limit?: number }) =>
         data<MembersPage>(api.get(`${b(batchId)}/members`, { params: q })),

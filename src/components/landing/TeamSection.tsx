@@ -104,7 +104,7 @@ function MentorModal({ mentor, onClose }: { mentor: Mentor; onClose: () => void 
                             { Icon: Linkedin, href: mentor.socials.linkedin, label: 'LinkedIn' },
                             { Icon: Twitter, href: mentor.socials.twitter, label: 'Twitter' },
                             { Icon: Mail, href: mentor.socials.email, label: 'Email' },
-                        ].map(({ Icon, href, label }) => (
+                        ].filter(l => l.href !== '#').map(({ Icon, href, label }) => (
                             <a
                                 key={label}
                                 href={href}
@@ -150,13 +150,14 @@ function FeaturedMentorCard({ mentor }: { mentor: Mentor }) {
                     </p>
                     <div className="flex items-center gap-3 mt-5">
                         {[
-                            { Icon: Linkedin, href: mentor.socials.linkedin },
-                            { Icon: Twitter, href: mentor.socials.twitter },
-                            { Icon: Mail, href: mentor.socials.email },
-                        ].map(({ Icon, href }, i) => (
+                            { Icon: Linkedin, href: mentor.socials.linkedin, label: 'LinkedIn' },
+                            { Icon: Twitter, href: mentor.socials.twitter, label: 'Twitter' },
+                            { Icon: Mail, href: mentor.socials.email, label: 'Email' },
+                        ].filter(l => l.href !== '#').map(({ Icon, href, label }) => (
                             <a
-                                key={i}
+                                key={label}
                                 href={href}
+                                aria-label={`${mentor.name} on ${label}`}
                                 onClick={(e) => e.stopPropagation()}
                                 className="w-9 h-9 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-100 dark:border-gray-700 flex items-center justify-center text-gray-500 dark:text-gray-400 hover:bg-blue-50 dark:hover:bg-blue-950/50 hover:text-blue-600 dark:hover:text-blue-400 transition-all"
                             >
@@ -183,7 +184,7 @@ function MentorCard({ mentor }: { mentor: Mentor }) {
                     <Image src={mentor.image} alt={mentor.name} fill className="object-cover group-hover:scale-105 transition-transform duration-300" unoptimized />
                 </div>
                 <div className="flex-1 min-w-0">
-                    <h4 className="font-bold text-gray-900 dark:text-white mb-0.5">{mentor.name}</h4>
+                    <h3 className="font-bold text-gray-900 dark:text-white mb-0.5">{mentor.name}</h3>
                     <p className={`text-[11px] font-semibold uppercase tracking-wider ${mentor.accentColor} mb-2`}>{mentor.role}</p>
                     <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed line-clamp-2">
                         {mentor.description}

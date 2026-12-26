@@ -6,7 +6,7 @@ import { BadgePercent, Check, CheckCircle2, Infinity as InfinityIcon, Package } 
 import type { CatalogBundle, CatalogCourse } from '@/types/catalog';
 import { bundleHours, bundleLevelRange, bundleSkills, formatINR } from '@/lib/catalog';
 import { useCourseAccess } from '@/hooks/use-course-access';
-import { CourseCover, useMounted } from './ui';
+import { CourseCover, CoverImage, useMounted } from './ui';
 import { DetailsArrow, PurchaseAction } from './purchase-action';
 
 export const bundleDetailsHref = (b: Pick<CatalogBundle, 'id'>) => `/catalog/bundles/${encodeURIComponent(b.id)}`;
@@ -64,6 +64,16 @@ export function CatalogBundleCard({ bundle, courses, onOpenBundle, secondary }: 
     ].filter(Boolean) as string[];
     const exploreClass = 'group/btn inline-flex w-full items-center justify-center gap-2 h-12 px-6 rounded-xl text-[15px] font-bold text-white bg-white/10 hover:bg-white/15 ring-1 ring-white/20 hover:ring-white/35 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
 
+    const collage = preview.length ? (
+        <div className="grid h-full gap-0.5" style={{ gridTemplateColumns: `repeat(${Math.min(3, preview.length)}, minmax(0, 1fr))` }}>
+            {preview.slice(0, 3).map(c => (
+                <div key={c.id} className="h-full overflow-hidden"><CourseCover src={c.thumbnailUrl} title="" kind={c.kind} className="transition-transform duration-700 group-hover:scale-[1.06] motion-reduce:transform-none" /></div>
+            ))}
+        </div>
+    ) : (
+        <div className="h-full bg-gradient-to-br from-indigo-600 to-blue-700" />
+    );
+
     return (
         <article
             aria-labelledby={titleId}
@@ -72,17 +82,8 @@ export function CatalogBundleCard({ bundle, courses, onOpenBundle, secondary }: 
             {/* Cover: the bundle image, else a collage of its course covers. */}
             <div className="relative h-36 sm:h-40 overflow-hidden" aria-hidden="true">
                 {bundle.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- admin-provided URLs on arbitrary hosts
-                    <img src={bundle.imageUrl} alt="" loading="lazy" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.04] motion-reduce:transform-none" />
-                ) : preview.length ? (
-                    <div className="grid h-full gap-0.5" style={{ gridTemplateColumns: `repeat(${Math.min(3, preview.length)}, minmax(0, 1fr))` }}>
-                        {preview.slice(0, 3).map(c => (
-                            <div key={c.id} className="h-full overflow-hidden"><CourseCover src={c.thumbnailUrl} title="" kind={c.kind} className="transition-transform duration-700 group-hover:scale-[1.06] motion-reduce:transform-none" /></div>
-                        ))}
-                    </div>
-                ) : (
-                    <div className="h-full bg-gradient-to-br from-indigo-600 to-blue-700" />
-                )}
+                    <CoverImage src={bundle.imageUrl} fallback={collage} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.04] motion-reduce:transform-none" />
+                ) : collage}
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent" />
             </div>
 
