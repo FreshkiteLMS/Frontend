@@ -41,8 +41,6 @@ export function MyCoursesPanel({ courses, ready, onBrowse }: { courses: CatalogC
             {courses.map(c => {
                 const p = progress.get(c.id) ?? progress.get(c._id);
                 const event = last.get(c.id);
-                const href = `/student/courses/${encodeURIComponent(c.id)}`;
-                const cta = !p ? 'Open course' : p.status === 'completed' ? 'Review course' : p.status === 'in-progress' ? 'Continue learning' : 'Start course';
                 return (
                     <li key={c.id}>
                         <article aria-labelledby={`mine-${c.id}`} className="flex flex-col h-full rounded-2xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800 overflow-hidden">
@@ -68,8 +66,8 @@ export function MyCoursesPanel({ courses, ready, onBrowse }: { courses: CatalogC
                                     <p className="mt-2 h-4 text-[11px] text-gray-400 truncate">
                                         {event ? <>Last activity <time dateTime={event.at}>{relativeTime(event.at)}</time></> : ''}
                                     </p>
-                                    <Link href={href} className="mt-3 inline-flex w-full items-center justify-center gap-2 h-10 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 transition-colors">
-                                        <PlayCircle className="w-4 h-4" aria-hidden="true" /> {cta}
+                                    <Link href="/student" className="mt-3 inline-flex w-full items-center justify-center gap-2 h-10 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 transition-colors">
+                                        <PlayCircle className="w-4 h-4" aria-hidden="true" /> Open in dashboard
                                     </Link>
                                 </div>
                             </div>

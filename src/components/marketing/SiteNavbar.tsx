@@ -6,7 +6,6 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import logo from '@/assets/marketing/logo.jpg';
 import { useAuth } from '@/hooks/use-auth';
-import { useBrandHomeHref } from '@/components/layout/brand-logo';
 import { useMounted } from '@/components/catalog/ui';
 
 const NAV_LINKS = [
@@ -20,7 +19,8 @@ const NAV_LINKS = [
 /**
  * The public site's navigation. `overHero`: the page opens with a dark hero, so
  * the bar starts transparent and turns white on scroll. Signed-in users get a
- * route to their own home (student, mentor or admin) instead of Login / Get Started.
+ * Dashboard button instead of Login / Get Started. It opens the Browse courses
+ * page, whose own dashboard button leads on to the main dashboard.
  */
 export function SiteNavbar({ overHero = true }: { overHero?: boolean }) {
     const pathname = usePathname();
@@ -28,7 +28,6 @@ export function SiteNavbar({ overHero = true }: { overHero?: boolean }) {
     const [menuOpen, setMenuOpen] = useState(false);
     const { user } = useAuth();
     const mounted = useMounted();
-    const homeHref = useBrandHomeHref();
     const signedIn = mounted && !!user;
     const solid = scrolled || !overHero;
 
@@ -40,7 +39,7 @@ export function SiteNavbar({ overHero = true }: { overHero?: boolean }) {
     }, []);
 
     const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
-    const cta = signedIn ? { label: 'Dashboard', href: homeHref } : { label: 'Get Started', href: '/signup' };
+    const cta = signedIn ? { label: 'Dashboard', href: '/student/courses' } : { label: 'Get Started', href: '/signup' };
     const close = () => setMenuOpen(false);
 
     return (

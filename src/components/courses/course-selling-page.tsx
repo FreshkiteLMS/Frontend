@@ -5,6 +5,7 @@ import Link from "next/link";
 import { MotionConfig } from "framer-motion";
 import { BookOpen, GraduationCap, KeyRound, LayoutDashboard, Package } from "lucide-react";
 import { SellingNavbar } from "@/components/layout/selling-navbar";
+import { useBrandHomeHref } from "@/components/layout/brand-logo";
 import { SiteFooter } from "@/components/marketing/SiteFooter";
 import { bundleCourses } from "@/lib/catalog";
 import { CourseExplorer } from "@/components/catalog/course-explorer";
@@ -54,6 +55,7 @@ export function CourseSellingPage() {
     const mounted = useMounted();
     const isStudent = mounted && user?.role === "student";
     const access = useCourseAccess();
+    const dashboardHref = useBrandHomeHref();
     const { catalog, loading, error, retry } = useCatalog();
 
     // Bundles first: a learning path is the most valuable way in, so it's the default view.
@@ -116,8 +118,8 @@ export function CourseSellingPage() {
                                     <KeyRound className="w-4 h-4" aria-hidden="true" /> Your access requests
                                 </Link>
                             )}
-                            {mounted && access.hasAnyAccess && (
-                                <Link href="/student" className="inline-flex items-center gap-2 bg-white text-blue-700 hover:bg-blue-50 font-bold px-4 py-2 rounded-xl text-sm">
+                            {mounted && user && (
+                                <Link href={dashboardHref} className="inline-flex items-center gap-2 bg-white text-blue-700 hover:bg-blue-50 font-bold px-4 py-2 rounded-xl text-sm">
                                     <LayoutDashboard className="w-4 h-4" aria-hidden="true" /> Go to dashboard
                                 </Link>
                             )}

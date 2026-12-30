@@ -6,12 +6,11 @@ import { useAuth } from '@/hooks/use-auth';
 import { useTheme } from '@/components/layout/theme-provider';
 import { useState, useEffect } from 'react';
 import { Sun, Moon, Settings, LogOut, LayoutDashboard } from 'lucide-react';
-import { useCourseAccess } from '@/hooks/use-course-access';
-import { BrandLogo } from '@/components/layout/brand-logo';
+import { BrandLogo, useBrandHomeHref } from '@/components/layout/brand-logo';
 
 export function SellingNavbar() {
     const { user, logout } = useAuth();
-    const access = useCourseAccess();
+    const dashboardHref = useBrandHomeHref();
     const [mounted, setMounted] = useState(false);
 
     useEffect(() => {
@@ -19,16 +18,13 @@ export function SellingNavbar() {
     }, []);
 
     const displayUser = mounted ? user : null;
-    // A way back to the workspace for anyone who has one (students: once they own something).
-    const dashboardHref = displayUser?.role === 'admin' ? '/admin' : '/student';
-    const showDashboard = !!displayUser && (displayUser.role !== 'student' || access.hasAnyAccess);
 
     return (
         <nav className="bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800 transition-colors duration-200 sticky top-0 z-50 h-16">
             <div className="max-w-[1400px] mx-auto px-4 h-full flex items-center justify-between gap-4">
                 <BrandLogo />
                 <div className="flex items-center gap-3">
-                    {showDashboard && (
+                    {displayUser && (
                         <Link
                             href={dashboardHref}
                             className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"

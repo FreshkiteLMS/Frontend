@@ -127,12 +127,12 @@ describe('PurchaseAction', () => {
         expect(buy.getAttribute('data-item')).toBe('uuid-html');
     });
 
-    test('owned through a bundle → Go to course, never a second purchase', async () => {
+    test('owned through a bundle → main dashboard, never a second purchase', async () => {
         signIn();
         getMyAccess.mockResolvedValue(access({ bundleIds: [bundle.id], courses: [entry(html, ['bundle'])] }));
         render(<PurchaseAction product={product} />);
-        const link = await screen.findByRole('link', { name: /Go to course/ });
-        expect(link.getAttribute('href')).toBe('/student/courses/uuid-html');
+        const link = await screen.findByRole('link', { name: /Go to dashboard/ });
+        expect(link.getAttribute('href')).toBe('/student');
         expect(screen.queryByRole('button', { name: 'Enroll now' })).toBeNull();
     });
 
@@ -202,6 +202,13 @@ describe('CourseSellingPage (student store)', () => {
         expect(await screen.findByRole('dialog', { name: 'Request access' })).toBeTruthy();
     });
 
+    test.each([['student', '/student'], ['mentor', '/mentor'], ['admin', '/admin']])('a %s always gets a dashboard button, even owning nothing', async (role, href) => {
+        signIn(role);
+        getMyAccess.mockResolvedValue(access({}));
+        render(<CourseSellingPage />);
+        await waitFor(() => expect(screen.getByRole('link', { name: /Go to dashboard/ }).getAttribute('href')).toBe(href));
+    });
+
     test('lists every published course from the catalog', async () => {
         signIn();
         getMyAccess.mockResolvedValue(access({}));
@@ -218,12 +225,12 @@ describe('CourseSellingPage (student store)', () => {
         render(<CourseSellingPage />);
         expect(await screen.findByText('You have full access to every course')).toBeTruthy();
         fireEvent.click(screen.getByRole('tab', { name: /All courses/ }));
-        await waitFor(() => expect(screen.getAllByRole('link', { name: /Go to course/ }).length).toBe(3));
+        await waitFor(() => expect(screen.getAllByRole('link', { name: /Enrolled · Go to dashboard/ }).length).toBe(3));
         expect(screen.queryByRole('button', { name: 'Enroll now' })).toBeNull();
         fireEvent.click(screen.getByRole('tab', { name: /Bundles/ }));
         expect(screen.queryByRole('link', { name: /Get Full Access/i })).toBeNull();
         expect(screen.queryByRole('button', { name: /Request for Full Access/ })).toBeNull();
-        expect(screen.getByRole('link', { name: /Enrolled · Continue learning/ }).getAttribute('href')).toBe('/student/learning?bundle=bundle-web');
+        expect(screen.getByRole('link', { name: /Enrolled · Go to dashboard/ }).getAttribute('href')).toBe('/student');
         expect(screen.queryByRole('button', { name: /Request Admin Approval/ })).toBeNull();
     });
 
@@ -232,7 +239,7 @@ describe('CourseSellingPage (student store)', () => {
         getMyAccess.mockResolvedValue(access({ bundleIds: [bundle.id], courses: [entry(html, ['bundle']), entry(ts, ['bundle'])] }));
         render(<CourseSellingPage />);
         fireEvent.click(await screen.findByRole('tab', { name: /Bundles/ }));
-        expect(await screen.findByText(/Enrolled · Continue learning/)).toBeTruthy();
+        expect(await screen.findByRole('link', { name: /Enrolled · Go to dashboard/ })).toBeTruthy();
         expect(screen.queryByRole('button', { name: 'Buy bundle' })).toBeNull();
         expect(screen.getByRole('link', { name: /Get Full Access/ })).toBeTruthy(); // still offered the upgrade
 
@@ -245,7 +252,7 @@ describe('CourseSellingPage (student store)', () => {
         expect(await screen.findByRole('button', { name: 'Buy bundle' })).toBeTruthy();
     });
 
-    test('My courses lists only what the student owns, with progress and a continue action', async () => {
+    test('My courses lists only what the student owns, with progress and a way to the dashboard', async () => {
         signIn();
         getMyAccess.mockResolvedValue(access({ courses: [entry(ts)] }));
         getStudentCourses.mockResolvedValue({ displayItems: [{ type: 'individual', id: ts.id, title: ts.title, progress: 40, completedSections: 2, totalSections: 5, status: 'in-progress' }] });
@@ -254,7 +261,7 @@ describe('CourseSellingPage (student store)', () => {
         const panel = await screen.findByRole('tabpanel', { name: /My courses/ });
         await waitFor(() => expect(within(panel).getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(['TypeScript Pro']));
         expect(await within(panel).findByText('40%')).toBeTruthy();
-        expect(within(panel).getByRole('link', { name: /Continue learning/ }).getAttribute('href')).toBe('/student/courses/uuid-ts');
+        expect(within(panel).getByRole('link', { name: /Open in dashboard/ }).getAttribute('href')).toBe('/student');
         expect(await within(panel).findByText(/Last activity/)).toBeTruthy();
     });
 
